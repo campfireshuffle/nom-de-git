@@ -2,7 +2,8 @@
 
 ## Reading the report
 
-Run `ndg` in the folder. The first row is the account and the folder that chose
+Run `ndg` in the folder. When something differs, it shows a table and how to fix
+it. This page has the longer version. The first row is the account and the folder that chose
 it. Every other row is what you asked for, then what is in effect here. Outside a
 repo you see only `account` and `gh`.
 

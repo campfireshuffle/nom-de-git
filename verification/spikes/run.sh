@@ -11,7 +11,7 @@
 #   verification/spikes/run.sh SPIKE         one spike and its mutants: s07, s07-https-credential.sh or a path to it
 # What runs as ndg is the binary this script first builds from the Go module (`go` on PATH; CGO_ENABLED=0,
 # Linux, the image's architecture), twice: verification/.bin/ndg, the shipped build, for pass runs, and
-# verification/.bin/ndg-break (tag ndgbreak) for mutant runs, which break the one thing NDG_BREAK names.
+# verification/.bin/ndg-break (tag ndgbreak) for mutant runs, which break the one thing NDG_BREAK names. verification/.bin/pty runs a command on a terminal.
 cd "$(dirname "$0")" || exit 2
 IMG=nom-de-git-spike
 mode=${1:-pass}
@@ -28,7 +28,8 @@ esac
 docker image inspect $IMG >/dev/null 2>&1 || docker build -q -t $IMG . >/dev/null || exit 2
 arch=$(docker image inspect -f '{{.Architecture}}' $IMG) || exit 2
 (cd ../.. && export CGO_ENABLED=0 GOOS=linux GOARCH=$arch && go build -trimpath -o verification/.bin/ndg ./cmd/ndg &&
-  go build -tags ndgbreak -trimpath -o verification/.bin/ndg-break ./cmd/ndg) || exit 2
+  go build -tags ndgbreak -trimpath -o verification/.bin/ndg-break ./cmd/ndg &&
+  go build -trimpath -o verification/.bin/pty ./verification/pty) || exit 2
 bin=$(cd ../.bin && pwd) || exit 2
 one() { docker run --rm --network none -e MUTANT="$2" -v "$PWD:/spikes:ro" -v "$bin:/built:ro" $IMG sh "/spikes/$1"; }
 # Containers run JOBS at a time: one per CPU of the Docker machine, at most one per 512 MB of its memory.

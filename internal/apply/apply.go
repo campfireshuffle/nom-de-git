@@ -50,6 +50,9 @@ func Run(home, self string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// UpToDate reports whether the generated files are what the config gives now.
+func UpToDate(s *config.Setup) bool { return upToDate(existing(s.Dir), generate.Files(s)) }
+
 // write puts the files and the link bin/gh in place. Each is written whole in a folder next to them and then
 // renamed, so git and gh never read half a file.
 func write(dir, self string, files []generate.File) error {
