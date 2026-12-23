@@ -1,7 +1,7 @@
 # The oracle. It knows the rule and git's answers, and nothing about the wrapper.
 # The rule: a place has exactly one identity, and gh runs as it whatever the command names. So the
 # expected account E is always P, the account git gives the place. The oracle never looks at a case's
-# args, and no longer uses what the generator says the command names to pick E: that is read only so a
+# args, nor uses what the generator says the command names to pick E: that is read only so a
 # disagreement can be described ("ran as the named account").
 # Inputs (files named by -v):
 #   places   id, inrepo (did `git rev-parse --git-dir` succeed there), account (git's answer there; outside a repo,

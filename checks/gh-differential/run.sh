@@ -23,7 +23,7 @@ SEEDS="1 2 3 4"   # the committed seeds: both account orders, nom-de-git's line 
 MUTANTS="adds-an-argument default-outside-repo honours-GH_REPO honours-R honours-bare-outside honours-repo-long
   honours-url ignores-GH_HOST overwrites-token prints-a-line reads-GH_HOST token-into-auth"
 wrapper=$root/spikes/.bin/ndg
-# Containers at once: 4 on a small Docker VM (2 CPUs, 2 GB); more there and gh is killed for memory, or times out.
+# Containers at once: one per Docker CPU, and at least 4. Too many for its memory and gh is killed, or times out.
 JOBS=${JOBS:-$(docker info -f '{{.NCPU}}' | awk '{ print ($1 > 4 ? $1 : 4) }')}
 tags=1; mode=run; fresh=; verbose=0
 while [ $# -gt 0 ]; do case $1 in
