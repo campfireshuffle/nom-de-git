@@ -1,4 +1,4 @@
-package wrapper
+package gh
 
 import (
 	"os"
@@ -8,7 +8,7 @@ import (
 )
 
 // The program under test here is the test binary itself: a link to it plays the wrapper.
-func TestFindReal(t *testing.T) {
+func TestFind(t *testing.T) {
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -45,12 +45,34 @@ func TestFindReal(t *testing.T) {
 		{"the first real one wins", []string{real, wrapper, other}, real + "/gh"},
 		{"folders without a gh, and files that cannot run", []string{empty, plain, root + "/missing", real}, real + "/gh"},
 		{"a colon at the end", []string{wrapper, real, ""}, real + "/gh"},
-		{"only the wrapper", []string{wrapper, again}, ""},
-		{"an empty PATH", nil, ""},
 	} {
 		t.Setenv("PATH", strings.Join(c.path, ":"))
-		if got := findReal(); got != c.want {
+		if got := Find(); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// A package manager links ndg and gh in one folder. A program with a bare PATH finds gh there.
+func TestFindBareBesideNdg(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root+"/home")
+	for _, d := range []string{"home/.config/nom-de-git", "brew/bin", "brew/Cellar/ndg/bin"} {
+		if err := os.MkdirAll(root+"/"+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, err := range []error{
+		os.WriteFile(root+"/brew/Cellar/ndg/bin/ndg", nil, 0o755),
+		os.Symlink("../Cellar/ndg/bin/ndg", root+"/brew/bin/ndg"),
+		os.Symlink(root+"/brew/bin/ndg", root+"/home/.config/nom-de-git/ndg"),
+		os.WriteFile(root+"/brew/bin/gh", nil, 0o755),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := find(root + "/nothing"); got != root+"/brew/bin/gh" {
+		t.Errorf("got %q", got)
 	}
 }

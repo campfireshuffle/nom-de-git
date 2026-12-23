@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/campfireshuffle/nom-de-git/internal/config"
+	"github.com/campfireshuffle/nom-de-git/internal/gh"
 	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
 	"github.com/campfireshuffle/nom-de-git/internal/sys"
@@ -151,7 +152,8 @@ func sshCommand(git gitCmd) string {
 	return git.ask("config", "core.sshCommand")
 }
 
-// httpsHelper says whose credential helper git asks first for github.com: `ndg`, `other`, or `none`. git reads
+// httpsHelper says whose credential helper git asks first for github.com: `ndg`, `other`, or `none`; or `no gh`
+// when it is ndg's but a program with a bare PATH, such as Homebrew, could not reach gh through it. git reads
 // the helpers in order and an empty one clears those before it. Who the helper then names is not predicted.
 func httpsHelper(dir string, git gitCmd) string {
 	if mutant.Is("assumes-https") {
@@ -171,10 +173,12 @@ func httpsHelper(dir string, git gitCmd) string {
 	switch file := strings.TrimPrefix(first, "file:"); {
 	case first == "":
 		return "none"
-	case sys.RealPath(filepath.Dir(file)) == sys.RealPath(dir):
-		return "ndg"
+	case sys.RealPath(filepath.Dir(file)) != sys.RealPath(dir):
+		return "other"
+	case gh.FindBare() == "" && !mutant.Is("assumes-gh"):
+		return "no gh"
 	}
-	return "other"
+	return "ndg"
 }
 
 // ghActual is the login of the account ndg hands gh here, found as the wrapper finds it: the same search, over

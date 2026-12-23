@@ -21,13 +21,15 @@ Here the repo has its own `user.email`.
 
 | What differs | Usual cause | Fix |
 |---|---|---|
-| Everything but `gh` | The include line is missing or not last | [The include line](setup.md#the-include-line) |
+| Everything but `gh` | The include line is missing | [The include line](setup.md#the-include-line) |
+| The same, with `GIT_CONFIG_GLOBAL` set | A tool gave git its own config file | Unset it, or add the include line at the end of that file |
 | One row, in one repo | The repo sets its own value | `git config --local --list`, then `git config --unset KEY` |
 | Rows you just edited | The files are out of date | `ndg apply` |
 | `signing` says `none` | The key's `.pub` is missing | [Keys](setup.md#keys) |
 | `signing` says `off` | The repo or shell turns signing off | `git config commit.gpgsign` |
 | `ssh` shows another command | `GIT_SSH_COMMAND` is set | Unset it |
 | `https` says `other` | Something was added to `~/.gitconfig` below the include line, often by `gh` | Move the include line back to the end |
+| `https` says `no gh` | Other programs, such as Homebrew, can't find `gh` | Link it into `/usr/local/bin` |
 | `gh` says `none` | `gh` doesn't run through nom-de-git | [Your shell](setup.md#your-shell), then a new terminal |
 | `gh` says `token` | `GH_TOKEN` or `GITHUB_TOKEN` is set, and `gh` uses it | Unset it |
 | `gh` says `GH_HOST` | `GH_HOST` is set, so nom-de-git steps aside | Unset it, unless it's for [Enterprise](examples.md#github-enterprise) |
@@ -35,12 +37,12 @@ Here the repo has its own `user.email`.
 
 ## Messages
 
-**`ndg: gh has no token for bob; see gh auth status`**: the account is logged
-out, `gh` isn't installed, or it couldn't renew the login, for example offline. Run
-`gh auth status`, then `gh auth login` as that account if needed. The report can't
-show this, because it never runs `gh`.
+**`ndg: gh has no token for bob: …`**: the end of the line is `gh`'s own reason. Run
+`gh auth status`. If bob is logged out, run `gh auth login`. Over SSH into a Mac, the
+keychain is locked, so `gh` seems logged out there: use a `git@github.com:` remote.
 
-**`ndg: cannot find the real gh on PATH`**: install `gh`.
+**`ndg: cannot find gh`**: install `gh`. If it lives somewhere unusual, link it into
+`/usr/local/bin`.
 
 **`Repository not found` on a repo you can see in the browser**: the folder's
 account can't read it. Check row one of `ndg`, and that the remote is

@@ -9,7 +9,7 @@ import (
 // credential helper made by ndg. helpers is what
 // `git config --get-all credential.https://github.com.helper` prints.
 func LoginInHelper(helpers string) string {
-	made := regexp.MustCompile(`.*gh auth token .*--user ([^ ]*) .*`)
+	made := regexp.MustCompile(` credential ([^ ]+)$`)
 	login := ""
 	for _, l := range strings.Split(helpers, "\n") {
 		if m := made.FindStringSubmatch(l); m != nil {

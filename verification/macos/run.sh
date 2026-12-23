@@ -18,8 +18,9 @@
 #   b  Apple's git and Homebrew's git both have `credential.helper osxkeychain` in their own config; in a
 #      folder of an account, `git credential fill` returns that account's token and never runs the
 #      keychain helper. [the include line is missing]
-#   c  zsh, a login shell from a clean environment: with Homebrew's `brew shellenv` line in ~/.zprofile
-#      and the PATH line in ~/.zshrc, as README.md says, `gh` is the wrapper. [the PATH line in ~/.zshenv]
+#   c  zsh, a login shell from a clean environment, interactive or running one command: with Homebrew's
+#      `brew shellenv` line and then the PATH line at the end of ~/.zprofile, `gh` is the wrapper.
+#      [the PATH line in ~/.zshenv, or in ~/.zshrc]
 #   c2 bash, a login shell from a clean environment, as Terminal starts it: with Homebrew's
 #      `brew shellenv` line and then the PATH line at the end of ~/.bash_profile, as README.md says,
 #      `gh` is the wrapper. [the PATH line in ~/.bashrc, which ~/.bash_profile runs at its top]
@@ -110,7 +111,7 @@ run_cases() { # MUT: the mutant to run, or 0 for none
   NDG=$here/.bin/ndg; [ "$MUT" = 0 ] || NDG=$here/.bin/ndg-break
   ndg() { case $NDG in */*) "$NDG" "$@" ;; *) command "$NDG" "$@" ;; esac; }
   unset NDG_BREAK XDG_CONFIG_HOME GH_CONFIG_DIR GH_TOKEN GITHUB_TOKEN GH_HOST GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_SSH_COMMAND GIT_DIR
-  only() { [ "$MUT" = 0 ] || [ "$MUT" = "$1" ]; }
+  only() { [ "$MUT" = 0 ] || case " $* " in *" $MUT "*) ;; *) false ;; esac; }
 
   if only trusts-PWD; then
     echo "a: cd ~/WORK/sub, the folder is work"
@@ -160,19 +161,23 @@ run_cases() { # MUT: the mutant to run, or 0 for none
         eq "$git in $d: the keychain helper never runs" "$(grep -c 'credential-osxkeychain' "$H/trace")" 0
         rm -f "$H/trace"
       done
+      eq "$git with Homebrew's PATH, which has no gh: the account's token" "$(cd "$H/work/r" && printf 'protocol=https\nhost=github.com\n\n' |
+        env -i HOME="$H" GIT_TERMINAL_PROMPT=0 PATH=/usr/bin:/bin:/usr/sbin:/sbin "$git" credential fill 2>/dev/null | grep '^password=')" "password=tokB"
     done
     unscene
   fi
 
-  if only zshenv; then
-    echo "c: zsh, brew shellenv in ~/.zprofile, the PATH line in ~/.zshrc"
+  if only zshenv zshrc; then
+    echo "c: zsh, brew shellenv and then the PATH line at the end of ~/.zprofile"
     scene "~/work"
     echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' > "$H/.zprofile"
     line='export PATH="$HOME/.config/nom-de-git/bin:$PATH"'
-    if [ "$MUT" = 0 ]; then echo "$line" > "$H/.zshrc"; else echo "$line" > "$H/.zshenv"; fi
+    case $MUT in 0) echo "$line" >> "$H/.zprofile" ;; *) echo "$line" > "$H/.$MUT" ;; esac
     login=$(cd "$H" && within 20 env -i HOME="$H" USER="$(id -un)" LOGNAME="$(id -un)" SHELL=/bin/zsh TERM=xterm-256color \
       PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -l -i -c 'whence -p gh; print -r -- $PATH' 2>/dev/null)
     eq "a login shell: gh is the wrapper" "$(echo "$login" | head -1)" "$G/bin/gh"
+    eq "zsh -lc, as tools run one command: gh is the wrapper" "$(cd "$H" && within 20 env -i HOME="$H" \
+      PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -lc 'whence -p gh' 2>/dev/null)" "$G/bin/gh"
     sub=$(cd "$H" && within 20 env -i HOME="$H" TERM=xterm-256color PATH="$(echo "$login" | tail -1)" /bin/zsh -i -c 'whence -p gh' 2>/dev/null)
     eq "a shell started from it: gh is the wrapper" "$sub" "$G/bin/gh"
     unscene
@@ -215,7 +220,7 @@ if [ "$mode" = pass ]; then
   echo "$(/usr/bin/git --version) (Apple), $(/opt/homebrew/bin/git --version) (Homebrew), $(/opt/homebrew/bin/gh --version | head -1), $(/bin/zsh --version), bash $(/bin/bash -c 'echo $BASH_VERSION'), $(/opt/homebrew/bin/brew --version | head -1)"
   MUT=0; run_cases; [ $FAILS -eq 0 ] && echo PASS || { echo "FAIL ($FAILS)"; RC=1; }
 else
-  for MUT in trusts-PWD typed-case no-include zshenv report-asks-git bashrc self-resolved; do
+  for MUT in trusts-PWD typed-case no-include zshenv zshrc report-asks-git bashrc self-resolved; do
     out=$(run_cases 2>&1)
     if printf '%s\n' "$out" | grep -q '^  FAIL '; then echo "mutant caught $MUT"; printf '%s\n' "$out" | grep '^  FAIL ' 
     else echo "MUTANT SURVIVED $MUT"; printf '%s\n' "$out"; RC=1; fi

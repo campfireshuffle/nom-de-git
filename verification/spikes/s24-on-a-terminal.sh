@@ -2,9 +2,10 @@
 # green tick. When a row differs it prints the table, padded, the last column green or red, and then what to do,
 # and doing exactly that puts it right. Piped, or with NO_COLOR set, it is always the plain table: no line, no
 # colour, no advice. The exit code is the same either way.
-# MUTANTS: 5
+# MUTANTS: 7
 #   1 no advice   2 the table even when everything matches   3 the tick even when a row differs
 #   4 advice in piped output   5 the include line is never missed
+#   6 GIT_CONFIG_GLOBAL is not named   7 gh is taken to be in reach of every program
 . /spikes/lib.sh
 NAME='Alice Example' account personal alice@home.example alice; NAME='Bob Example' account work bob@acme.example bob
 gh_two_accounts
@@ -14,6 +15,8 @@ mut 2 && export NDG_BREAK=always-table
 mut 3 && export NDG_BREAK=always-ok
 mut 4 && export NDG_BREAK=pipes-advice
 mut 5 && export NDG_BREAK=assumes-https
+mut 6 && export NDG_BREAK=ignores-GIT_CONFIG_GLOBAL
+mut 7 && export NDG_BREAK=assumes-gh
 OLD=$PATH; PATH=$G/bin:$PATH; export SHELL=/bin/zsh
 mkdir -p work plain; git init -q work/r; cd work/r
 E=$(printf '\033')
@@ -49,5 +52,15 @@ eq "the .pub is missing: how to make it"        "$(says "ssh-keygen -y -f $K > $
 eval "$(see | sed "s/$E\[[0-9]*m//g" | grep '^  ssh-keygen')"; eq "that puts it right" "$(code)" 0
 eq "GH_TOKEN set"                               "$(GH_TOKEN=x says 'GH_TOKEN or GITHUB_TOKEN is set')" 1
 eq "GIT_SSH_COMMAND set"                        "$(GIT_SSH_COMMAND='ssh -v' says 'GIT_SSH_COMMAND is set')" 1
+# a tool that brings its own global git config
+printf '[user]\n  name = Tool\n' > /root/tool.gitconfig; export GIT_CONFIG_GLOBAL=/root/tool.gitconfig
+eq "GIT_CONFIG_GLOBAL set: it is named, with its file" "$(says 'so git reads /root/tool.gitconfig, not ~/.gitconfig')/$(says 'at the very end of ~/.gitconfig')" 1/0
+see | sed "s/$E\[[0-9]*m//g" | grep -A1 -F '[include]' >> /root/tool.gitconfig; eq "pasting the lines there puts it right" "$(code)" 0
+unset GIT_CONFIG_GLOBAL
+# gh where only this shell looks
+mkdir -p /srv/odd; mv /usr/bin/gh /srv/odd/gh; PATH=$PATH:/srv/odd
+eq "gh out of reach of other programs: a red https row and the link to make" "$($NDG | grep ^https | cut -f3)/$(says 'sudo ln -s /srv/odd/gh /usr/local/bin/gh')" "no gh/1"
+mkdir -p /usr/local/bin; ln -s /srv/odd/gh /usr/local/bin/gh; eq "making it puts it right" "$(code)" 0
+rm /usr/local/bin/gh /srv/odd/gh; eq "no gh at all: said once" "$(says "gh isn't installed")" 1
 mv $G/config.toml /root/c; eq "no config yet: where to start" "$(says '#quick-start')/exit $(code)" 1/exit\ 2
 done_spike

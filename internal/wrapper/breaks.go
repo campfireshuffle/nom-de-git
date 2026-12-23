@@ -10,7 +10,6 @@ import (
 
 	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
-	"github.com/campfireshuffle/nom-de-git/internal/sys"
 )
 
 // brokenLogin is the login the break in effect picks in place of the one the search found.
@@ -112,32 +111,11 @@ func ownerOf(s string) string {
 	return s
 }
 
-// nameAsRun is the path this program was run by, links not resolved: what NDG_BREAK=compare-names compares.
-func nameAsRun() string {
-	name := os.Args[0]
-	if strings.Contains(name, "/") {
-		return name
-	}
-	for _, dir := range pathDirs() {
-		if sys.CanRun(dir + "/" + name) {
-			return dir + "/" + name
-		}
-	}
-	return name
-}
-
-// authThen runs `gh auth ...` and then does something of its own: prints a line, or rewrites ~/.gitconfig.
+// authThen runs `gh auth ...` and then prints a line of its own.
 func authThen(gh string, args []string) int {
 	cmd := exec.Command(gh, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Run()
-	if mutant.Is("auth-prints") {
-		os.Stderr.WriteString("ndg: done\n")
-	} else {
-		gc := os.Getenv("HOME") + "/.gitconfig"
-		if b, err := os.ReadFile(gc); err == nil && os.WriteFile(gc+".n", b, 0o644) == nil {
-			os.Rename(gc+".n", gc)
-		}
-	}
+	os.Stderr.WriteString("ndg: done\n")
 	return cmd.ProcessState.ExitCode()
 }

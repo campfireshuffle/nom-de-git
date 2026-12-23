@@ -17,7 +17,7 @@ import (
 )
 
 // Run applies the config under home and returns the exit code: 0, 1 when a file cannot be written, 2 when the
-// config is refused or a file cannot be read. self is the path bin/gh links to.
+// config is refused or a file cannot be read. self is the path the links go to.
 func Run(home, self string, stdout, stderr io.Writer) int {
 	s, err := config.Load(home)
 	if err != nil {
@@ -53,7 +53,7 @@ func Run(home, self string, stdout, stderr io.Writer) int {
 // UpToDate reports whether the generated files are what the config gives now.
 func UpToDate(s *config.Setup) bool { return upToDate(existing(s.Dir), generate.Files(s)) }
 
-// write puts the files and the link bin/gh in place. Each is written whole in a folder next to them and then
+// write puts the files and the links in place. Each is written whole in a folder next to them and then
 // renamed, so git and gh never read half a file.
 func write(dir, self string, files []generate.File) error {
 	tmp := fmt.Sprintf("%s/.new.%d", dir, os.Getpid())
@@ -77,10 +77,16 @@ func write(dir, self string, files []generate.File) error {
 	if linked(dir, self) {
 		return nil
 	}
-	if err := os.Symlink(self, tmp+"/gh"); err != nil {
-		return err
+	for i, link := range links {
+		new := fmt.Sprintf("%s/link%d", tmp, i)
+		if err := os.Symlink(self, new); err != nil {
+			return err
+		}
+		if err := os.Rename(new, dir+link); err != nil {
+			return err
+		}
 	}
-	return os.Rename(tmp+"/gh", dir+"/bin/gh")
+	return nil
 }
 
 // removeStale removes the generated files of an account no longer in the config.
@@ -140,13 +146,21 @@ func upToDate(have []string, want []generate.File) bool {
 	return true
 }
 
-// linked reports whether bin/gh is a link to self.
+// links are the two ways in to ndg: `gh` for your shell, whose PATH has bin, and `ndg` for git's credential
+// helper. The second is not in bin, where it would come before the ndg you installed.
+var links = []string{"/bin/gh", "/ndg"}
+
+// linked reports whether the links are there and go to self.
 func linked(dir, self string) bool {
-	target, err := os.Readlink(dir + "/bin/gh")
-	return err == nil && target == self
+	for _, link := range links {
+		if target, err := os.Readlink(dir + link); err != nil || target != self {
+			return false
+		}
+	}
+	return true
 }
 
-// Self is the path of this program as it was started, links not resolved, so that bin/gh keeps working
+// Self is the path of this program as it was started, links not resolved, so that the links keep working
 // when a package manager replaces the file behind that path.
 func Self() string {
 	if mutant.Is("self-resolved") { // the file behind the links, as it is today

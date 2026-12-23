@@ -34,6 +34,6 @@ gh_accounts alice                            # (b) bob logs out of gh; the folde
 eq "(b) real gh: no token for an account not in its store" "$(/usr/bin/gh auth token --user bob 2>/dev/null; echo $?)" 1
 : > /root/gh.log
 msg=$(timeout 5 gh config get http_unix_socket 2>&1 >/dev/null); rc=$?
-eq "(b) wrapper exits non-zero, with one line"  "$rc/$msg" "1/ndg: gh has no token for bob; see gh auth status"
+eq "(b) wrapper exits non-zero, with one line"  "$rc/$msg" "1/ndg: gh has no token for bob: no oauth token found for github.com account bob"
 eq "(b) the command never reached the real gh"  "$(cat /root/gh.log)" "auth token --hostname github.com --user bob|GH_TOKEN=unset"
 done_spike
