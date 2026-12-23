@@ -29,6 +29,7 @@ Here the repo has its own `user.email`.
 | `signing` says `off` | The repo or shell turns signing off | `git config commit.gpgsign` |
 | `ssh` shows another command | `GIT_SSH_COMMAND` is set | Unset it |
 | `https` says `other` | Something was added to `~/.gitconfig` below the include line, often by `gh` | Move the include line back to the end |
+| `https` says `outdated` | ndg was upgraded | `ndg apply` |
 | `https` says `no gh` | Other programs, such as Homebrew, can't find `gh` | Link it into `/usr/local/bin` |
 | `gh` says `none` | `gh` doesn't run through nom-de-git | [Your shell](setup.md#your-shell), then a new terminal |
 | `gh` says `token` | `GH_TOKEN` or `GITHUB_TOKEN` is set, and `gh` uses it | Unset it |
