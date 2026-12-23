@@ -20,6 +20,7 @@ archives:
 
 # So that a release that failed midway can be run again.
 release:
+  use_existing_draft: true
   replace_existing_artifacts: true
 
 checksum:

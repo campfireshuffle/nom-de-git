@@ -5,146 +5,119 @@
 //
 // It leaves a GH_TOKEN or GITHUB_TOKEN alone, passes `gh auth ...` through with no token (its only look at
 // an argument), steps aside whenever GH_HOST is set, never reading its value, writes nothing, and hands
-// every argument to the real gh unchanged. Its messages, all three: `ndg: LOGIN is not logged in to gh`
+// every argument to the real gh unchanged. Its messages, all three: `ndg: gh has no token for LOGIN; see gh auth status`
 // (exit 1), `ndg: cannot read PATH` (the generated list, exit 1) and `ndg: cannot find the real gh on
 // PATH` (127).
 package wrapper
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"syscall"
 
-	"github.com/campfireshuffle/nom-de-git/internal/brk"
+	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
 	"github.com/campfireshuffle/nom-de-git/internal/sys"
 )
 
 // Run runs the real gh with args, as the place's account. It returns only when it does not run gh.
 func Run(args []string) int {
-	real := findReal()
-	if real == "" {
+	gh := findReal()
+	if gh == "" {
 		fmt.Fprintln(os.Stderr, "ndg: cannot find the real gh on PATH")
 		return 127
 	}
 	env := os.Environ()
-	if len(args) > 0 && args[0] == "auth" && !brk.Is("token-into-auth") {
-		if brk.Is("auth-prints") || brk.Is("auth-rewrites-gitconfig") {
-			return authThen(real, args)
+	if len(args) > 0 && args[0] == "auth" && !mutant.Is("token-into-auth") {
+		if mutant.Is("auth-prints") || mutant.Is("auth-rewrites-gitconfig") {
+			return authThen(gh, args)
 		}
-		return run(real, args, env)
+		return become(gh, args, env)
 	}
-	if os.Getenv("GH_TOKEN")+os.Getenv("GITHUB_TOKEN") != "" && !brk.Is("overwrites-token") {
-		return run(real, args, env)
+	if stepsAside() {
+		return become(gh, args, env)
 	}
-	if host := os.Getenv("GH_HOST"); host != "" && !brk.Is("ignores-GH_HOST") && !(brk.Is("reads-GH_HOST") && host == "github.com") {
-		return run(real, args, env)
-	}
-
-	// The identity of this place: the path search over the list `ndg apply` generated.
 	places := os.Getenv("HOME") + "/.config/nom-de-git/places"
 	if !sys.IsFile(places) {
-		return run(real, args, env) // never applied: nothing is generated, so gh runs as it always did
+		return become(gh, args, env) // never applied: nothing is generated, so gh runs as it always did
 	}
-	b, err := os.ReadFile(places)
-	if !sys.CanRead(places) || err != nil {
+	list, err := os.ReadFile(places)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "ndg: cannot read %s\n", places)
 		return 1
 	}
-	start := place.Here()
-	if brk.Is("default-outside-repo") {
-		if _, in := place.GitDir(env); !in {
-			start = "/"
-		}
-	}
-	hit, _ := place.Search(string(b), start)
-	login := hit.Login
-	switch {
-	case brk.Is("no-place"):
-		login = ""
-	case brk.Is("wrapper-asks-git"):
-		login = asksGit()
-	}
-	if brk.On {
-		login = honours(login, string(b), args)
-	}
-	found := login
-	if login == "" {
-		login = "none"
-	}
 
-	lookup := []string{"auth", "token", "--hostname", "github.com", "--user", login}
-	if brk.Is("no-hostname") {
-		lookup = []string{"auth", "token", "--user", login}
+	login := place.Search(string(list), place.Here()).Login
+	if mutant.Enabled {
+		login = brokenLogin(login, string(list), args)
 	}
-	cmd := exec.Command(real, lookup...)
-	cmd.Stdin = os.Stdin
-	out, err := cmd.Output()
+	login = cmp.Or(login, "none")
+	token, err := tokenOf(gh, login)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ndg: %s is not logged in to gh\n", login)
+		fmt.Fprintf(os.Stderr, "ndg: gh has no token for %s; see gh auth status\n", login)
 		return 1
 	}
-	if brk.Is("prints-a-line") {
-		fmt.Fprintf(os.Stderr, "ndg: gh runs as %s\n", found)
+	if mutant.Is("prints-a-line") {
+		fmt.Fprintf(os.Stderr, "ndg: gh runs as %s\n", login)
 	}
-	if brk.Is("adds-an-argument") {
+	if mutant.Is("adds-an-argument") {
 		args = append(args, "--hostname", "github.com")
 	}
-	return run(real, args, append(without(env, "GH_TOKEN"), "GH_TOKEN="+strings.TrimRight(string(out), "\n")))
+	return become(gh, args, append(sys.WithoutEnv(env, "GH_TOKEN"), "GH_TOKEN="+token))
 }
 
-// findReal is the first gh on PATH that is not this program, compared as files, links resolved.
+// stepsAside reports whether the person's own environment already chooses for gh: a token, or any GH_HOST.
+func stepsAside() bool {
+	if os.Getenv("GH_TOKEN")+os.Getenv("GITHUB_TOKEN") != "" && !mutant.Is("overwrites-token") {
+		return true
+	}
+	host := os.Getenv("GH_HOST")
+	return host != "" && !mutant.Is("ignores-GH_HOST") && !(mutant.Is("reads-GH_HOST") && host == "github.com")
+}
+
+// tokenOf asks the real gh for the login's github.com token. It fails when that account is not logged in.
+func tokenOf(gh, login string) (string, error) {
+	args := []string{"auth", "token", "--hostname", "github.com", "--user", login}
+	if mutant.Is("no-hostname") {
+		args = []string{"auth", "token", "--user", login}
+	}
+	cmd := exec.Command(gh, args...)
+	cmd.Stdin = os.Stdin
+	out, err := cmd.Output()
+	return strings.TrimRight(string(out), "\n"), err
+}
+
+// findReal is the first gh on PATH that is not this program, "" when there is none. It compares the files
+// behind the links: by name the wrapper would find itself under another path, and call itself without end.
 func findReal() string {
 	exe, _ := os.Executable()
-	self := sys.ReadlinkF(exe)
-	names := brk.Is("compare-names") // the mutant compares names, and so calls itself
-	if names {
-		self = os.Args[0]
-		if !strings.Contains(self, "/") {
-			for _, d := range dirs() {
-				if sys.CanRun(d + "/" + self) {
-					self = d + "/" + self
-					break
-				}
-			}
-		}
+	self, realPath := sys.RealPath(exe), sys.RealPath
+	if mutant.Is("compare-names") {
+		self, realPath = nameAsRun(), func(path string) string { return path }
 	}
-	for _, d := range dirs() {
-		p := d + "/gh"
-		if !sys.CanRun(p) {
-			continue
-		}
-		if (names && p != self) || (!names && sys.ReadlinkF(p) != self) {
-			return p
+	for _, dir := range pathDirs() {
+		if gh := dir + "/gh"; sys.CanRun(gh) && realPath(gh) != self {
+			return gh
 		}
 	}
 	return ""
 }
 
-// dirs are the PATH folders as the shell splits them for a for loop.
-func dirs() []string {
-	path := os.Getenv("PATH")
+// pathDirs are the folders of PATH.
+func pathDirs() []string {
+	path := strings.TrimSuffix(os.Getenv("PATH"), ":")
 	if path == "" {
 		return nil
 	}
-	return strings.Split(strings.TrimSuffix(path, ":"), ":")
+	return strings.Split(path, ":")
 }
 
-// run replaces this process with the real gh.
-func run(real string, args, env []string) int {
-	err := syscall.Exec(real, append([]string{real}, args...), env)
+// become replaces this process with the real gh. It returns, with an exit code, only when that fails.
+func become(gh string, args, env []string) int {
+	err := syscall.Exec(gh, append([]string{gh}, args...), env)
 	fmt.Fprintln(os.Stderr, err)
 	return 126
-}
-
-func without(env []string, name string) []string {
-	var out []string
-	for _, e := range env {
-		if !strings.HasPrefix(e, name+"=") {
-			out = append(out, e)
-		}
-	}
-	return out
 }

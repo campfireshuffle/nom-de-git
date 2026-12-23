@@ -1,25 +1,27 @@
-# The macOS cases, on a throwaway machine: see spikes/macos/run.sh and CONTRIBUTING.md.
+# The macOS cases, on a throwaway machine: see verification/macos/run.sh and CONTRIBUTING.md.
 name: macos
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
 permissions:
   contents: read
 jobs:
   cases:
+    name: macOS cases
     runs-on: macos-26 # Apple silicon
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
       - name: Build
-        run: spikes/macos/run.sh --pack "$RUNNER_TEMP/ndg-macos"
+        run: verification/macos/run.sh --pack "$RUNNER_TEMP/ndg-macos"
       - name: Every case passes
         run: '"$RUNNER_TEMP/ndg-macos/run.sh"'
       - name: Every mutant fails

@@ -1,11 +1,22 @@
-# nom-de-git
+# Architecture
 
-**Every folder on your machine has one GitHub identity.** You list folders per account in one small
-file, and git then uses that account's name, email, signing key, SSH key and https token in every repo
-under them; `gh` follows. nom-de-git never edits a file you wrote and never changes what `gh` stores.
+nom-de-git is one Go binary, `ndg`. `ndg apply` turns your config into files that git and `gh` read
+by themselves; nothing runs in the background. It never edits a file you wrote and never changes what
+`gh` stores.
 
-A tag like [s02] names the spike in `spikes/` that proves the sentence; [mac-a] names a case of
-`spikes/macos/run.sh`, run by GitHub Actions.
+```mermaid
+flowchart LR
+  C[config.toml] -->|ndg apply| G["gitconfig + one file per account"]
+  C -->|ndg apply| P[places]
+  G -->|"include line in ~/.gitconfig"| git[git: name, email, signing, SSH key, https token]
+  P --> W["gh wrapper (ndg, run as gh)"]
+  W -->|GH_TOKEN| gh[the real gh]
+  git -.->|https token| W
+```
+
+A tag like [s02] names the spike in `verification/spikes/` that proves the sentence; [mac-a] names a
+case of `verification/macos/run.sh`. How to run them is in [CONTRIBUTING.md](../CONTRIBUTING.md). User
+guides are in [docs/](.).
 
 ## Surface
 
@@ -37,31 +48,11 @@ None. You add these two yourself:
 - git, reading the generated settings.
 - The `gh` wrapper, each time `gh` runs.
 
-## Setting up
+## Order of settings
 
-Once per account:
-
-```
-gh auth login
-ssh-keygen -t ed25519 -f ~/.ssh/nom-de-git-work
-gh ssh-key add ~/.ssh/nom-de-git-work.pub --type authentication
-gh ssh-key add ~/.ssh/nom-de-git-work.pub --type signing
-```
-
-Write the config, run `ndg apply`, then add the two lines:
-
-```
-# the last thing in ~/.gitconfig
-[include]
-  path = ~/.config/nom-de-git/gitconfig
-
-# in your shell's startup file
-export PATH="$HOME/.config/nom-de-git/bin:$PATH"
-```
-
-The include line goes last: a value after it wins silently [s03]. `~/.config/git/config` will not
-do: `~/.gitconfig` beats it [s04]. Log in with `gh` first, so its credential block stays above the
-line [s05].
+The include line goes last in `~/.gitconfig`: a value after it wins silently [s03].
+`~/.config/git/config` will not do: `~/.gitconfig` beats it [s04]. The credential block `gh` writes
+must stay above the line [s05].
 
 ## The config
 
@@ -128,7 +119,7 @@ It finds the real `gh` without calling itself and adds no token to `gh auth …`
 stops and runs nothing [s10]. It writes nothing [s12].
 
 All nom-de-git ever prints on stderr, one line each [s23]: a refused config; `ndg: cannot
-read …` (the config or a generated file); `ndg: cannot write in …` (`apply`); `ndg: bob is not logged in to gh` (the wrapper and the https helper);
+read …` (the config or a generated file); `ndg: cannot write in …` (`apply`); `ndg: gh has no token for bob; see gh auth status` (the wrapper and the https helper);
 `ndg: cannot find the real gh on PATH` (the wrapper).
 
 ## What `ndg` prints
@@ -143,6 +134,7 @@ name	Bob Example	Bob Example
 email	bob@acme.example	bob@acme.example
 signing	/home/you/.ssh/nom-de-git-work.pub	/home/you/.ssh/nom-de-git-work.pub
 ssh	ssh -F /home/you/.config/nom-de-git/work.ssh_config	ssh -F /home/you/.config/nom-de-git/work.ssh_config
+https	ndg	ndg
 gh	bob	bob
 ```
 
@@ -154,6 +146,7 @@ name	Bob Example	Bob Example
 email	bob@acme.example	old@personal.example
 signing	/home/you/.ssh/nom-de-git-work.pub	/home/you/.ssh/nom-de-git-work.pub
 ssh	ssh -F /home/you/.config/nom-de-git/work.ssh_config	ssh -F /home/you/.config/nom-de-git/work.ssh_config
+https	ndg	ndg
 gh	bob	bob
 ```
 
@@ -166,7 +159,8 @@ gh	bob	bob
 
 Other values: `name` and `email` show `author / committer` when the two differ; `signing` shows
 `off`, or `none` for a missing key file; `gh` shows `none` where nom-de-git hands `gh`
-nothing, `token` for a set `GH_TOKEN` or `GITHUB_TOKEN`, and `GH_HOST` for a set `GH_HOST`. With both set, `token`.
+nothing, `token` for a set `GH_TOKEN` or `GITHUB_TOKEN`, and `GH_HOST` for a set `GH_HOST`. With both set, `token`. `https` shows whose
+credential helper git asks first for github.com: `ndg`, `other` or `none` [s14].
 
 The `gh` row is the account nom-de-git hands `gh` here [s20]; a logged-out account shows when `gh` is
 used [s10]. The report runs no `gh` [s17], credential helper or askpass program; it never prompts [s21].
@@ -189,7 +183,7 @@ padded and actual is green or red; piped, never [s14].
 - A remote through a host alias of yours (`git@github-work:…`) keeps the alias's key [s08].
 - Gists cloned with git get `gh`'s active account.
 - SSO organisations need each key authorised in GitHub's settings.
-- The report does not check https.
+- The `https` row says whose helper git asks, not which account it answers for.
 - Set `GH_HOST` in `*.ghe.com` repos: otherwise `gh` gets the github.com token.
 - `GH_HOST` set in your shell's startup file, even to `github.com`, turns the wrapper off everywhere; the `gh` row shows `GH_HOST`.
 - GitHub.com only.
