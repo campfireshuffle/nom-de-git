@@ -12,6 +12,7 @@ name     Bob Example                                          Bob Example
 email    bob@acme.example                                     old@personal.example
 signing  /home/you/.ssh/nom-de-git-work.pub                   /home/you/.ssh/nom-de-git-work.pub
 ssh      ssh -F /home/you/.config/nom-de-git/work.ssh_config  ssh -F /home/you/.config/nom-de-git/work.ssh_config
+https    ndg                                                  ndg
 gh       bob                                                  bob
 ```
 
@@ -25,6 +26,7 @@ Here the repo has its own `user.email`.
 | `signing` says `none` | The key's `.pub` is missing | [Keys](setup.md#keys) |
 | `signing` says `off` | The repo or shell turns signing off | `git config commit.gpgsign` |
 | `ssh` shows another command | `GIT_SSH_COMMAND` is set | Unset it |
+| `https` says `other` | Something was added to `~/.gitconfig` below the include line, often by `gh` | Move the include line back to the end |
 | `gh` says `none` | `gh` doesn't run through nom-de-git | [Your shell](setup.md#your-shell), then a new terminal |
 | `gh` says `token` | `GH_TOKEN` or `GITHUB_TOKEN` is set, and `gh` uses it | Unset it |
 | `gh` says `GH_HOST` | `GH_HOST` is set, so nom-de-git steps aside | Unset it, unless it's for [Enterprise](examples.md#github-enterprise) |
@@ -32,8 +34,10 @@ Here the repo has its own `user.email`.
 
 ## Messages
 
-**`ndg: bob is not logged in to gh`**: run `gh auth login` as that account. The
-report can't show this, because it never runs `gh`.
+**`ndg: gh has no token for bob; see gh auth status`**: the account is logged
+out, `gh` isn't installed, or it couldn't renew the login, for example offline. Run
+`gh auth status`, then `gh auth login` as that account if needed. The report can't
+show this, because it never runs `gh`.
 
 **`ndg: cannot find the real gh on PATH`**: install `gh`.
 
@@ -44,7 +48,7 @@ account can't read it. Check row one of `ndg`, and that the remote is
 ## Limits
 
 - Only `ndg` shows a problem. Nothing checks when you commit or push.
-- The report doesn't check https.
+- The `https` row says whose helper git asks, not which account it answers for.
 - The folder you are in decides, not the repo you name: `gh repo clone acme/api`
   in `~` runs as your default account.
 - If you move a repo, its account changes with its folder.

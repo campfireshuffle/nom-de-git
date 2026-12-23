@@ -1,6 +1,0 @@
-account	work	/home/you/work
-name	Bob Example	Bob Example
-email	bob@acme.example	bob@acme.example
-signing	/home/you/.ssh/nom-de-git-work.pub	/home/you/.ssh/nom-de-git-work.pub
-ssh	ssh -F /home/you/.config/nom-de-git/work.ssh_config	ssh -F /home/you/.config/nom-de-git/work.ssh_config
-gh	bob	bob

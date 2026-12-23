@@ -5,21 +5,20 @@
 package report
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/campfireshuffle/nom-de-git/internal/brk"
 	"github.com/campfireshuffle/nom-de-git/internal/config"
+	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
 	"github.com/campfireshuffle/nom-de-git/internal/sys"
 )
-
-type row struct{ key, expected, actual string }
 
 // Run prints the report for home and returns the exit code: 0 when every actual equals its expected, 1
 // when one differs, 2 when the config is refused or a file cannot be read.
@@ -34,134 +33,164 @@ func Run(home string, stdout, stderr io.Writer, terminal bool) int {
 		fmt.Fprintf(stderr, "ndg: cannot read %s\n", places)
 		return 2
 	}
-	env := os.Environ()
-	if !brk.Is("reads-GIT_CONFIG") { // `git config` alone reads it; git itself does not
-		env = without(env, "GIT_CONFIG")
-	}
-	git := func(args ...string) string {
-		cmd := exec.Command("git", args...)
-		cmd.Env = env
-		out, _ := cmd.Output()
-		return strings.TrimRight(string(out), "\n")
-	}
-
-	gitDir, inRepo := place.GitDir(env)
+	git := gitHere()
+	gitDir, inRepo := place.GitDir(git.env)
 	start := place.Start(gitDir, inRepo)
+
+	// The expected account comes from the config as it is now, not from the list the last apply made.
 	from := start
-	if brk.Is("walk-default") {
+	if mutant.Is("walk-default") {
 		from = "/"
 	}
-	hit, _ := place.Search(s.Places(), from)
-	a := s.Account(hit.Label)
-	rows := []row{{"account", hit.Label, hit.Folder}}
-	if brk.Is("leaves-a-file") {
-		os.WriteFile(s.Dir+"/.seen", nil, 0o666)
-	}
-	if inRepo {
-		// name and email: what git would put on a commit now; author and committer both, when they differ
-		au, co := ident(git("var", "GIT_AUTHOR_IDENT")), ident(git("var", "GIT_COMMITTER_IDENT"))
-		if brk.Is("ident-from-config") {
-			au = git("config", "user.name") + " <" + git("config", "user.email") + ">"
-			co = au
-		}
-		an, ae := split(au)
-		cn, ce := split(co)
-		if an != cn {
-			an += " / " + cn
-		}
-		if ae != ce {
-			ae += " / " + ce
-		}
-		if brk.Is("name-is-label") {
-			rows = append(rows, row{"name", hit.Label, or(an, "none")})
-		} else {
-			rows = append(rows, row{"name", a.Name, or(an, "none")})
-		}
-		rows = append(rows, row{"email", a.Email, or(ae, "none")})
-		// signing: the key file git would sign with, or off
-		sk := "off"
-		if (git("config", "--type=bool", "commit.gpgsign") == "true" && git("config", "gpg.format") == "ssh") || brk.Is("signing-always") {
-			sk = git("config", "--type=path", "user.signingkey")
-			if sk == "" || !sys.IsFile(sk) {
-				sk = "none"
-			}
-		}
-		rows = append(rows, row{"signing", s.KeyOf(hit.Label) + ".pub", sk})
-		// ssh: the command git would run (GIT_SSH_COMMAND beats core.sshCommand; GIT_SSH does not)
-		cmd := git("config", "core.sshCommand")
-		if c := os.Getenv("GIT_SSH_COMMAND"); c != "" && !brk.Is("ignores-GIT_SSH_COMMAND") {
-			cmd = c
-		}
-		rows = append(rows, row{"ssh", s.SSHOf(hit.Label), or(cmd, "ssh")})
-	}
-	// gh: the account ndg hands gh here, by the SAME search the wrapper runs, over the same generated list.
-	// `token` or `GH_HOST` when the wrapper steps aside for them; none when it hands gh nothing: gh is not
-	// the wrapper, or nothing was ever applied.
-	wrap := sys.ReadlinkF(lookPath("gh")) == sys.ReadlinkF(s.Dir+"/bin/gh") && lookPath("gh") != ""
-	var act string
-	switch host := os.Getenv("GH_HOST"); {
-	case os.Getenv("GH_TOKEN")+os.Getenv("GITHUB_TOKEN") != "" && !brk.Is("report-ignores-token"):
-		act = "token"
-	case host != "" && !brk.Is("report-ignores-GH_HOST") && !(brk.Is("report-reads-GH_HOST") && host == "github.com"):
-		act = "GH_HOST"
-	case (!wrap && !brk.Is("report-assumes-wrapper")) || !sys.IsFile(places):
-		act = "none"
-	case brk.Is("report-asks-git"):
-		act = asksGit(git)
-	default:
-		b, _ := os.ReadFile(places)
-		h, _ := place.Search(string(b), start)
-		act = h.Login
-	}
-	if brk.Is("runs-gh") {
-		exec.Command("gh", "auth", "status").Run()
-	}
-	rows = append(rows, row{"gh", hit.Login, or(act, "none")})
-	if brk.Is("report-asks-credential") {
-		cmd := exec.Command("git", "credential", "fill")
-		cmd.Env = env
-		cmd.Stdin = strings.NewReader("protocol=https\nhost=github.com\n\n")
-		cmd.Run()
-	}
+	hit := place.Search(place.List(s), from)
 
-	rc := 0
+	rows := []row{{"account", hit.Label, hit.Folder}}
+	if inRepo {
+		rows = append(rows, gitRows(s, hit.Label, git)...)
+	}
+	rows = append(rows, row{"gh", hit.Login, ghActual(s.Dir, start, git)})
+	sideEffects(s.Dir, git)
+
+	_, noColour := os.LookupEnv("NO_COLOR")
+	writeRows(stdout, rows, terminal && !noColour)
 	for _, r := range rows[1:] {
 		if r.expected != r.actual {
-			rc = 1
+			return 1
 		}
 	}
-	writeRows(stdout, rows, terminal && !has(os.Environ(), "NO_COLOR"))
-	return rc
+	return 0
 }
 
-var stamp = regexp.MustCompile(` [0-9]* [-+][0-9]*$`)
-
-// ident drops the time from `git var` output: "Name <email> 1700000000 +0000".
-func ident(s string) string { return stamp.ReplaceAllString(s, "") }
-
-// split splits "Name <email>" as the shell's ${a% <*} and ${a##*<} do.
-func split(s string) (name, email string) {
-	name = s
-	if i := strings.LastIndex(s, " <"); i >= 0 {
-		name = s[:i]
+// gitRows are the channels git answers for: name, email, signing, ssh and https.
+func gitRows(s *config.Setup, label string, git gitCmd) []row {
+	a := s.Account(label)
+	name, email := commitIdentity(git)
+	expectedName := a.Name
+	if mutant.Is("name-is-label") {
+		expectedName = label
 	}
-	email = s
-	if i := strings.LastIndex(s, "<"); i >= 0 {
-		email = s[i+1:]
+	return []row{
+		{"name", expectedName, cmp.Or(name, "none")},
+		{"email", a.Email, cmp.Or(email, "none")},
+		{"signing", s.KeyFile(label) + ".pub", signingKey(git)},
+		{"ssh", s.GitSSHCommand(label), cmp.Or(sshCommand(git), "ssh")},
+		{"https", "ndg", httpsHelper(s.Dir, git)},
+	}
+}
+
+// commitIdentity is the name and email git would put on a commit now; author and committer both, when they
+// differ.
+func commitIdentity(git gitCmd) (name, email string) {
+	author, committer := withoutTime(git.ask("var", "GIT_AUTHOR_IDENT")), withoutTime(git.ask("var", "GIT_COMMITTER_IDENT"))
+	if mutant.Is("ident-from-config") {
+		author = git.ask("config", "user.name") + " <" + git.ask("config", "user.email") + ">"
+		committer = author
+	}
+	name, email = splitIdent(author)
+	committerName, committerEmail := splitIdent(committer)
+	if name != committerName {
+		name += " / " + committerName
+	}
+	if email != committerEmail {
+		email += " / " + committerEmail
+	}
+	return name, email
+}
+
+var identTime = regexp.MustCompile(` [0-9]* [-+][0-9]*$`)
+
+// withoutTime drops the time from `git var` output: "Name <email> 1700000000 +0000".
+func withoutTime(ident string) string { return identTime.ReplaceAllString(ident, "") }
+
+// splitIdent splits "Name <email>".
+func splitIdent(ident string) (name, email string) {
+	name, email = ident, ident
+	if i := strings.LastIndex(ident, " <"); i >= 0 {
+		name = ident[:i]
+	}
+	if i := strings.LastIndex(ident, "<"); i >= 0 {
+		email = ident[i+1:]
 	}
 	return name, strings.TrimSuffix(email, ">")
 }
 
-func or(s, empty string) string {
-	if s == "" {
-		return empty
+// signingKey is the key file git would sign with, `off` when it would not sign with an ssh key, or `none` when
+// the file is missing.
+func signingKey(git gitCmd) string {
+	signs := git.ask("config", "--type=bool", "commit.gpgsign") == "true" && git.ask("config", "gpg.format") == "ssh"
+	if !signs && !mutant.Is("signing-always") {
+		return "off"
 	}
-	return s
+	if key := git.ask("config", "--type=path", "user.signingkey"); sys.IsFile(key) {
+		return key
+	}
+	return "none"
 }
 
-// lookPath is `command -v`: the first regular file of that name in a PATH folder; an empty folder is
-// the current one.
-func lookPath(name string) string {
+// sshCommand is the command git would run for SSH, "" for its own default. GIT_SSH_COMMAND beats
+// core.sshCommand. GIT_SSH does not, so it is not looked at.
+func sshCommand(git gitCmd) string {
+	if c := os.Getenv("GIT_SSH_COMMAND"); c != "" && !mutant.Is("ignores-GIT_SSH_COMMAND") {
+		return c
+	}
+	return git.ask("config", "core.sshCommand")
+}
+
+// httpsHelper says whose credential helper git asks first for github.com: `ndg`, `other`, or `none`. git reads
+// the helpers in order and an empty one clears those before it. Who the helper then names is not predicted.
+func httpsHelper(dir string, git gitCmd) string {
+	if mutant.Is("assumes-https") {
+		return "ndg"
+	}
+	first := ""
+	fields := strings.Split(git.ask("config", "-z", "--show-origin", "--get-regexp", `^credential\.(https://github\.com/?\.)?helper$`), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 { // origin, then key and value
+		_, value, _ := strings.Cut(fields[i+1], "\n")
+		switch {
+		case value == "":
+			first = ""
+		case first == "":
+			first = fields[i]
+		}
+	}
+	switch file := strings.TrimPrefix(first, "file:"); {
+	case first == "":
+		return "none"
+	case sys.RealPath(filepath.Dir(file)) == sys.RealPath(dir):
+		return "ndg"
+	}
+	return "other"
+}
+
+// ghActual is the login of the account ndg hands gh here, found as the wrapper finds it: the same search, over
+// the same generated list. It is `token` or `GH_HOST` when the wrapper steps aside for one of those, and `none`
+// when ndg hands gh nothing: gh is not the wrapper, or nothing was ever applied.
+func ghActual(dir, start string, git gitCmd) string {
+	places := dir + "/places"
+	host := os.Getenv("GH_HOST")
+	switch {
+	case os.Getenv("GH_TOKEN")+os.Getenv("GITHUB_TOKEN") != "" && !mutant.Is("report-ignores-token"):
+		return "token"
+	case host != "" && !mutant.Is("report-ignores-GH_HOST") && !(mutant.Is("report-reads-GH_HOST") && host == "github.com"):
+		return "GH_HOST"
+	case !sys.IsFile(places) || !ghIsWrapper(dir) && !mutant.Is("report-assumes-wrapper"):
+		return "none"
+	case mutant.Is("report-asks-git"):
+		return cmp.Or(mutant.LoginInHelper(git.ask("config", "--get-all", "credential.https://github.com.helper")), "none")
+	}
+	list, _ := os.ReadFile(places)
+	return cmp.Or(place.Search(string(list), start).Login, "none")
+}
+
+// ghIsWrapper reports whether the gh this shell runs is the wrapper.
+func ghIsWrapper(dir string) bool {
+	gh := onPath("gh")
+	return gh != "" && sys.RealPath(gh) == sys.RealPath(dir+"/bin/gh")
+}
+
+// onPath is the first regular file of that name in a PATH folder, "" when there is none. As in the shell, an
+// empty folder is the current one.
+func onPath(name string) string {
 	for _, d := range strings.Split(os.Getenv("PATH"), ":") {
 		p := name
 		if d != "" {
@@ -174,65 +203,38 @@ func lookPath(name string) string {
 	return ""
 }
 
-// asksGit is what NDG_BREAK=report-asks-git puts in place of the search: the login in the https helper git
-// has in effect here.
-func asksGit(git func(...string) string) string {
-	re := regexp.MustCompile(`.*gh auth token .*--user ([^ ]*) .*`)
-	login := ""
-	for _, l := range strings.Split(git("config", "--get-all", "credential.https://github.com.helper"), "\n") {
-		if m := re.FindStringSubmatch(l); m != nil {
-			login = m[1]
-		}
+// gitCmd asks git questions with a fixed environment.
+type gitCmd struct{ env []string }
+
+// gitHere asks git as it is set up here, without GIT_CONFIG: `git config` alone reads that, and git itself
+// does not.
+func gitHere() gitCmd {
+	if mutant.Is("reads-GIT_CONFIG") {
+		return gitCmd{os.Environ()}
 	}
-	return login
+	return gitCmd{sys.WithoutEnv(os.Environ(), "GIT_CONFIG")}
 }
 
-func without(env []string, name string) []string {
-	var out []string
-	for _, e := range env {
-		if !strings.HasPrefix(e, name+"=") {
-			out = append(out, e)
-		}
-	}
-	return out
+// ask runs git and returns what it printed, "" when it failed.
+func (g gitCmd) ask(args ...string) string {
+	cmd := exec.Command("git", args...)
+	cmd.Env = g.env
+	out, _ := cmd.Output()
+	return strings.TrimRight(string(out), "\n")
 }
 
-func has(env []string, name string) bool {
-	for _, e := range env {
-		if strings.HasPrefix(e, name+"=") {
-			return true
-		}
+// sideEffects holds the breaks that do what a report must never do. Without a break it does nothing.
+func sideEffects(dir string, git gitCmd) {
+	if mutant.Is("leaves-a-file") {
+		os.WriteFile(dir+"/.seen", nil, 0o666)
 	}
-	return false
-}
-
-// writeRows writes the rows: one TAB between fields; on a terminal, padded, and actual green when it equals
-// expected, red when not.
-func writeRows(w io.Writer, rows []row, colour bool) {
-	if !colour {
-		for _, r := range rows {
-			fmt.Fprintf(w, "%s\t%s\t%s\n", r.key, r.expected, r.actual)
-		}
-		return
+	if mutant.Is("runs-gh") {
+		exec.Command("gh", "auth", "status").Run()
 	}
-	wk, we := 0, 0
-	for _, r := range rows {
-		wk = max(wk, utf8.RuneCountInString(r.key))
-		we = max(we, utf8.RuneCountInString(r.expected))
-	}
-	pad := func(s string, n int) string { return s + strings.Repeat(" ", max(0, n-utf8.RuneCountInString(s))) }
-	for i, r := range rows {
-		col := ""
-		if i > 0 {
-			col = "\033[31m"
-			if r.expected == r.actual {
-				col = "\033[32m"
-			}
-		}
-		end := ""
-		if col != "" {
-			end = "\033[0m"
-		}
-		fmt.Fprintf(w, "%s  %s  %s%s%s\n", pad(r.key, wk), pad(r.expected, we), col, r.actual, end)
+	if mutant.Is("report-asks-credential") {
+		cmd := exec.Command("git", "credential", "fill")
+		cmd.Env = git.env
+		cmd.Stdin = strings.NewReader("protocol=https\nhost=github.com\n\n")
+		cmd.Run()
 	}
 }

@@ -1,7 +1,6 @@
 package wrapper
 
-// Breaks for mutants only (NDG_BREAK, see package brk), too long to sit where they apply. None applies
-// unless NDG_BREAK names it.
+// The wrapper's breaks (see package mutant) that are too long to sit where they apply.
 
 import (
 	"os"
@@ -9,9 +8,26 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/campfireshuffle/nom-de-git/internal/brk"
+	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
+	"github.com/campfireshuffle/nom-de-git/internal/sys"
 )
+
+// brokenLogin is the login the break in effect picks in place of the one the search found.
+func brokenLogin(login, places string, args []string) string {
+	switch {
+	case mutant.Is("default-outside-repo"):
+		if _, in := place.GitDir(os.Environ()); !in {
+			return place.Search(places, "/").Login
+		}
+	case mutant.Is("no-place"):
+		return ""
+	case mutant.Is("wrapper-asks-git"): // a second reading of the place, which can disagree with the first
+		out, _ := exec.Command("git", "config", "--get-all", "credential.https://github.com.helper").Output()
+		return mutant.LoginInHelper(string(out))
+	}
+	return honours(login, places, args)
+}
 
 // honours lets a name in the command switch the account, as the "honours-*" mutants do: when the owner a
 // command names is the login of a listed account, gh runs as that login.
@@ -28,7 +44,7 @@ func honours(login, places string, args []string) string {
 		}
 	}
 	switch {
-	case brk.Is("honours-R"):
+	case mutant.Is("honours-R"):
 		prev := ""
 		for _, a := range args {
 			if prev == "-R" {
@@ -41,7 +57,7 @@ func honours(login, places string, args []string) string {
 			}
 			prev = a
 		}
-	case brk.Is("honours-repo-long"):
+	case mutant.Is("honours-repo-long"):
 		prev := ""
 		for _, a := range args {
 			if prev == "--repo" {
@@ -52,18 +68,18 @@ func honours(login, places string, args []string) string {
 			}
 			prev = a
 		}
-	case brk.Is("honours-GH_REPO"):
+	case mutant.Is("honours-GH_REPO"):
 		if r := os.Getenv("GH_REPO"); r != "" {
 			own(ownerOf(r))
 		}
-	case brk.Is("honours-url"):
+	case mutant.Is("honours-url"):
 		for _, a := range args {
 			if strings.HasPrefix(a, "https://github.com/") || strings.HasPrefix(a, "git@github.com:") || strings.HasPrefix(a, "ssh://git@github.com/") {
 				own(ownerOf(a))
 				break
 			}
 		}
-	case brk.Is("honours-bare-outside"):
+	case mutant.Is("honours-bare-outside"):
 		if _, in := place.GitDir(os.Environ()); in {
 			break
 		}
@@ -96,26 +112,26 @@ func ownerOf(s string) string {
 	return s
 }
 
-// asksGit is the login in the https helper git has in effect here: the second reading of the place that
-// the wrapper must not make.
-func asksGit() string {
-	out, _ := exec.Command("git", "config", "--get-all", "credential.https://github.com.helper").Output()
-	re := regexp.MustCompile(`.*gh auth token .*--user ([^ ]*) .*`)
-	login := ""
-	for _, l := range strings.Split(string(out), "\n") {
-		if m := re.FindStringSubmatch(l); m != nil {
-			login = m[1]
+// nameAsRun is the path this program was run by, links not resolved: what NDG_BREAK=compare-names compares.
+func nameAsRun() string {
+	name := os.Args[0]
+	if strings.Contains(name, "/") {
+		return name
+	}
+	for _, dir := range pathDirs() {
+		if sys.CanRun(dir + "/" + name) {
+			return dir + "/" + name
 		}
 	}
-	return login
+	return name
 }
 
 // authThen runs `gh auth ...` and then does something of its own: prints a line, or rewrites ~/.gitconfig.
-func authThen(real string, args []string) int {
-	cmd := exec.Command(real, args...)
+func authThen(gh string, args []string) int {
+	cmd := exec.Command(gh, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Run()
-	if brk.Is("auth-prints") {
+	if mutant.Is("auth-prints") {
 		os.Stderr.WriteString("ndg: done\n")
 	} else {
 		gc := os.Getenv("HOME") + "/.gitconfig"
