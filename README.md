@@ -2,7 +2,7 @@
 
 One GitHub account per folder, for git and `gh`.
 
-<p align="center"><img src="docs/images/ndg.webp" width="800" alt="ndg run in a work repo and in a personal repo: each shows its own account, email, signing key, SSH key and gh login"></p>
+<p align="center"><img src="docs/images/ndg.webp" width="800" alt="ndg in a work repo and a personal repo shows the account and a tick; in a repo with its own email it shows the difference in red and the command that fixes it"></p>
 
 List your folders once. In each of them, commits, pushes and `gh` all use that
 folder's account, so nothing goes out as the wrong you. There is nothing to
@@ -54,34 +54,23 @@ With two accounts, `alice` (the default) and `bob` (for `~/work`):
 
 3. **Run `ndg apply`**, now and after every edit to that file.
 
-4. **Add two lines.** At the very end of `~/.gitconfig`:
-
-   ```gitconfig
-   [include]
-     path = ~/.config/nom-de-git/gitconfig
-   ```
-
-   At the end of `~/.zshrc` ([bash and fish](docs/setup.md#your-shell)):
-
-   ```sh
-   export PATH="$HOME/.config/nom-de-git/bin:$PATH"
-   ```
-
-5. **Open a new terminal** and run `ndg` in a repo. Every row should be green.
+4. **Run `ndg` in a repo** and do what it says. The first time, it gives you two
+   lines to paste: one for `~/.gitconfig`, one for your shell. You're done when it
+   shows a ✓.
 
 ndg signs your commits with the same key. For GitHub to show them as Verified,
 [add it as a signing key](docs/setup.md#add-a-key-to-github) too.
 
 ## Use it
 
-Work as usual. To see who you are in a folder, run `ndg`. Each row shows what
-you asked for, then what is in effect; green means they match.
+Work as usual. To see who you are in a folder:
 
 ```sh
-cd ~/work/api && ndg
+$ ndg
+work: bob, bob@acme.example  ✓
 ```
 
-A red row? See [troubleshooting](docs/troubleshooting.md).
+If something is off, it shows what, and how to fix it.
 
 ## Learn more
 

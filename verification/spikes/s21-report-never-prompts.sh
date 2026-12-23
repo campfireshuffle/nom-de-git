@@ -7,7 +7,6 @@
 # Set in the repo, set for github.com in the repo, set after the include line, or with the include line
 # missing, logged out or in, its call log stays empty. Outside a repo too, where git would use the default
 # account's helper and then the person's.
-# A terminal itself is not attached here: the image has no pseudo-terminal tool.
 # MUTANT: the report asks git for the credential, which runs the helpers that apply.
 . /spikes/lib.sh
 account home me@home alice; account work me@work bob

@@ -1,4 +1,5 @@
-// Package report is `ndg`: one table of what is really in effect here, and nothing else. Line 1: account,
+// Package report is `ndg`: what is really in effect here. On a terminal that is one line when everything
+// matches, and otherwise the table and what to do about it; piped, always the table alone. Line 1: account,
 // the label, the folder the path search stopped at (or default). Then one line per channel: key, expected
 // (what the picked account's block gives), actual (what will really be used here, however it came about).
 // It writes nothing, asks no network, runs no gh and no credential helper.
@@ -26,6 +27,9 @@ func Run(home string, stdout, stderr io.Writer, terminal bool) int {
 	s, err := config.Load(home)
 	if err != nil {
 		fmt.Fprintf(stderr, "ndg: %s\n", err)
+		if terminal && !sys.IsFile(home+"/.config/nom-de-git/config.toml") {
+			fmt.Fprintf(stdout, "Write it first: %s#quick-start\n", docs)
+		}
 		return 2
 	}
 	places := s.Dir + "/places"
@@ -51,14 +55,25 @@ func Run(home string, stdout, stderr io.Writer, terminal bool) int {
 	rows = append(rows, row{"gh", hit.Login, ghActual(s.Dir, start, git)})
 	sideEffects(s.Dir, git)
 
-	_, noColour := os.LookupEnv("NO_COLOR")
-	writeRows(stdout, rows, terminal && !noColour)
+	code := 0
 	for _, r := range rows[1:] {
 		if r.expected != r.actual {
-			return 1
+			code = 1
 		}
 	}
-	return 0
+	_, noColour := os.LookupEnv("NO_COLOR")
+	switch forPerson := terminal && !noColour || mutant.Is("pipes-advice"); {
+	case !forPerson:
+		writeRows(stdout, rows, false)
+	case code == 0 && !mutant.Is("always-table") || mutant.Is("always-ok"):
+		fmt.Fprintln(stdout, summary(hit.Label, rows))
+	default:
+		writeRows(stdout, rows, true)
+		for _, a := range advice(s, hit.Label, rows, git) {
+			fmt.Fprintf(stdout, "\n%s\n", a)
+		}
+	}
+	return code
 }
 
 // gitRows are the channels git answers for: name, email, signing, ssh and https.

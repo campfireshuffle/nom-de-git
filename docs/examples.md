@@ -97,7 +97,7 @@ refused, so a script or a git hook can use it:
 ndg > /dev/null || { ndg; exit 1; }
 ```
 
-Piped, the columns are separated by tabs. This lists only the rows that differ:
+Piped, it always prints the full table, separated by tabs. This lists only the rows that differ:
 
 ```sh
 ndg | awk -F'\t' 'NR>1 && $2!=$3'

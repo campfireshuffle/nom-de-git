@@ -43,9 +43,16 @@ badge. An organisation with SSO needs the key authorised there too.
 
 ## The include line
 
+At the very end of `~/.gitconfig`:
+
+```gitconfig
+[include]
+  path = ~/.config/nom-de-git/gitconfig
+```
+
 It must be the last thing in `~/.gitconfig`: a later setting for the same key
-wins. Tools add settings at the end too, `gh` among them, so if `ndg` turns red later,
-move the line back down. It must be in `~/.gitconfig` itself, because that file beats
+wins. Tools add settings at the end too, `gh` among them, so `ndg` tells you
+when to move it back down. It must be in `~/.gitconfig` itself, because that file beats
 `~/.config/git/config`.
 
 ## Your shell

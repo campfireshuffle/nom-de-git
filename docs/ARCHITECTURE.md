@@ -124,7 +124,7 @@ read …` (the config or a generated file); `ndg: cannot write in …` (`apply`)
 
 ## What `ndg` prints
 
-One table. Line 1: `account`, the label, the folder the search stopped at (or `default`). Then
+One table [s14]. Line 1: `account`, the label, the folder the search stopped at (or `default`). Then
 per channel: its name, what your config expects, what will really be used here [s14]. One TAB
 between fields. In a clean repo [s16]:
 
@@ -165,11 +165,10 @@ credential helper git asks first for github.com: `ndg`, `other` or `none` [s14].
 The `gh` row is the account nom-de-git hands `gh` here [s20]; a logged-out account shows when `gh` is
 used [s10]. The report runs no `gh` [s17], credential helper or askpass program; it never prompts [s21].
 
-No cause, no advice. A stale `apply`, a missing include line (the git rows), a setting in the repo
-or the shell, a `gh` that is not the wrapper: each shows as an actual that differs, and
-`awk -F'\t' 'NR>1 && $2!=$3'` lists them [s14]. Exit code 0: all equal. 1: one differs. 2: config
-refused [s17]. On a terminal without `NO_COLOR`, columns are
-padded and actual is green or red; piped, never [s14].
+On a terminal, one line says it when all rows match: `work: bob, bob@acme.example  ✓`. Otherwise come
+the table, padded, actual in green or red, and what to do about each difference [s24]. Piped, or with
+`NO_COLOR` set, it is always the plain table: `awk -F'\t' 'NR>1 && $2!=$3'` lists what differs [s14].
+Exit code 0: all equal. 1: one differs. 2: config refused [s17].
 
 ## Limits
 
@@ -197,5 +196,4 @@ Homebrew's git 2.56, gh 2.107, zsh 5.9 and bash 3.2. Not covered:
 - anything that talks to GitHub: logging in, registering a key, SSO;
 - macOS on Intel, apps started from the Dock, fish there;
 - a real SSH connection: the spikes check the command git runs and what ssh would offer;
-- colour and padding: the container has no pseudo-terminal tool;
 - the `PATH` line on Linux: the spikes put the wrapper on `PATH` by hand.

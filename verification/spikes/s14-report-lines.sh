@@ -16,7 +16,7 @@
 #                `GH_HOST` when GH_HOST is set to anything (the wrapper then steps aside; the value is never
 #                read), on every path; an empty GH_HOST is as unset. none when gh is not the wrapper, or before
 #                the first apply: nom-de-git hands gh nothing there
-# Colour and padding appear only on a terminal; the image has no pseudo-terminal tool, so that is not proven here.
+# What a terminal shows is in s24.
 #   https        whose credential helper git asks first for github.com: ndg, other, or none. It names no
 #                account: what a helper answers is not predicted
 # MUTANTS: 9
