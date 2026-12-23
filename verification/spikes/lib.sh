@@ -13,7 +13,8 @@
 #   ~/.config/nom-de-git/places                generated: the same search as a plain list, for the gh wrapper
 #   ~/.config/nom-de-git/<label>.gitconfig     generated: one per account, the full set of keys
 #   ~/.config/nom-de-git/<label>.ssh_config    generated: its key for github.com only, then the person's own ssh config
-#   ~/.config/nom-de-git/bin/gh                generated: the gh wrapper
+#   ~/.config/nom-de-git/bin/gh                generated: a link to ndg, the gh wrapper
+#   ~/.config/nom-de-git/ndg                   generated: a link to ndg, for git's credential helper
 set -u
 FAILS=0
 eq() { # name actual expected

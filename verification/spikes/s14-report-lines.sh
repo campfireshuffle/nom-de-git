@@ -17,7 +17,8 @@
 #                read), on every path; an empty GH_HOST is as unset. none when gh is not the wrapper, or before
 #                the first apply: nom-de-git hands gh nothing there
 # What a terminal shows is in s24.
-#   https        whose credential helper git asks first for github.com: ndg, other, or none. It names no
+#   https        whose credential helper git asks first for github.com: ndg, other, or none; no gh when
+#                other programs could not reach gh through it. It names no
 #                account: what a helper answers is not predicted
 # MUTANTS: 9
 #   1 name and email are read from `git config` alone   2 the ssh line ignores GIT_SSH_COMMAND
@@ -82,7 +83,7 @@ check "GIT_CONFIG names a file with another core.sshCommand: no row differs" ""
 git fetch -q git@github.com:acme/x.git 2>/dev/null; eq "and git really runs the account's ssh" "$(used_ssh)" work; unset GIT_CONFIG
 export GIT_SSH=/bin/false; check "GIT_SSH is not shown: git ignores it when core.sshCommand is set" ""; unset GIT_SSH
 gh_accounts alice; check "the account is logged out of gh: the row runs no gh, nothing differs" ""; eq "its actual" "$(act gh)" bob
-eq "and gh itself refuses when used" "$(gh config get git_protocol 2>&1 >/dev/null)" "ndg: gh has no token for bob; see gh auth status"; gh_accounts alice bob
+eq "and gh itself refuses when used" "$(gh config get git_protocol 2>&1 >/dev/null)" "ndg: gh has no token for bob: no oauth token found for github.com account bob"; gh_accounts alice bob
 export GH_HOST=github.com; check "GH_HOST=github.com: gh differs" "gh "; eq "its actual: GH_HOST" "$(act gh)" GH_HOST
 nl='
 '

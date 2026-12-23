@@ -45,13 +45,10 @@ func quoted(v string) string {
 // typed and none as a pattern.
 var literal = strings.NewReplacer("[", `\\[`, "]", `\\]`, "*", `\\*`, "?", `\\?`, `"`, `\"`)
 
-// credentialHelper is the https credential helper of an account, as git holds the value: it asks gh for LOGIN's
-// github.com token and hands git nothing when there is none. It names the host, so a GH_HOST set for
-// another host changes nothing.
-func credentialHelper(login string) string {
-	return `!f() { test "$1" = get || exit 0; t=$(gh auth token --hostname github.com --user ` + login +
-		` 2>/dev/null) && test -n "$t" && { echo username=` + login + `; echo password=$t; } || echo 'ndg: gh has no token for ` +
-		login + `; see gh auth status' >&2; }; f`
+// credentialHelper is the https credential helper of an account, as git holds the value: ndg itself, by its full
+// path, so that it works whatever PATH the program running git has.
+func credentialHelper(s *config.Setup, login string) string {
+	return "!'" + strings.ReplaceAll(s.Dir+"/ndg", "'", `'\''`) + "' credential " + login
 }
 
 // rules is the path search as git rules: weakest first, the default account, then the listed folders
@@ -95,7 +92,7 @@ func accountConfig(s *config.Setup, a config.Account) string {
   sshCommand = "` + quoted(s.GitSSHCommand(a.Label)) + `"
 [credential "https://github.com"]
   helper =
-  helper = "` + quoted(credentialHelper(a.GitHub)) + `"
+  helper = "` + quoted(credentialHelper(s, a.GitHub)) + `"
 `
 }
 

@@ -38,7 +38,7 @@ func TestFiles(t *testing.T) {
   sshCommand = "corp-ssh -x"
 [credential "https://github.com"]
   helper =
-  helper = "!f() { test \"$1\" = get || exit 0; t=$(gh auth token --hostname github.com --user carol 2>/dev/null) && test -n \"$t\" && { echo username=carol; echo password=$t; } || echo 'ndg: gh has no token for carol; see gh auth status' >&2; }; f"
+  helper = "!'/home/you/.config/nom-de-git/ndg' credential carol"
 `},
 		{"work.gitconfig", header + `[user]
   name = "Bob \"B\" \\ Example"
@@ -52,7 +52,7 @@ func TestFiles(t *testing.T) {
   sshCommand = "ssh -F /home/you/.config/nom-de-git/work.ssh_config"
 [credential "https://github.com"]
   helper =
-  helper = "!f() { test \"$1\" = get || exit 0; t=$(gh auth token --hostname github.com --user bob 2>/dev/null) && test -n \"$t\" && { echo username=bob; echo password=$t; } || echo 'ndg: gh has no token for bob; see gh auth status' >&2; }; f"
+  helper = "!'/home/you/.config/nom-de-git/ndg' credential bob"
 `},
 		{"work.ssh_config", header + `Host github.com ssh.github.com
   IdentityFile "/home/you/keys/work"

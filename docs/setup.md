@@ -62,12 +62,19 @@ Put the line at the end of the file, below Homebrew's `brew shellenv`:
 
 | Shell | File | Line |
 |---|---|---|
-| zsh | `~/.zshrc` | `export PATH="$HOME/.config/nom-de-git/bin:$PATH"` |
+| zsh on a Mac | `~/.zprofile` | `export PATH="$HOME/.config/nom-de-git/bin:$PATH"` |
+| zsh on Linux | `~/.zshrc` | the same |
 | bash on a Mac | `~/.bash_profile` | the same |
 | bash on Linux | `~/.bashrc` | the same |
 | fish | `~/.config/fish/config.fish` | `fish_add_path --path --move ~/.config/nom-de-git/bin` |
 
-`~/.zshenv` is too early on a Mac: Homebrew's line runs after it.
+On a Mac, `~/.zshrc` isn't enough: editors and coding agents often run a command with
+`zsh -lc`, which skips it. If your `~/.zshrc` changes `PATH` too, add the line at its
+end as well. To check:
+
+```sh
+zsh -lc 'command -v gh'     # ends in nom-de-git/bin/gh
+```
 
 ## Moving from SSH host aliases
 
@@ -83,7 +90,7 @@ The rest of your `~/.ssh/config` keeps working.
 ## Uninstall
 
 1. Remove the include line and the `PATH` line. Do this first: until they are
-   gone, git still switches accounts but `gh` does not.
+   gone, git still switches accounts, but `gh` and `https://` logins don't.
 2. Run `brew uninstall nom-de-git`.
 3. Delete `~/.config/nom-de-git/`.
 

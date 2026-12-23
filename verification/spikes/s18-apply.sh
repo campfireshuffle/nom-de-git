@@ -1,5 +1,6 @@
 # CLAIM: `ndg apply` writes nom-de-git's own files and nothing else: gitconfig, places, one
-# <label>.gitconfig per account, one <label>.ssh_config per account without ssh_command, and bin/gh.
+# <label>.gitconfig per account, one <label>.ssh_config per account without ssh_command, and
+# two links to ndg: bin/gh and ndg.
 # It prints nothing and exits 0. A second run changes no byte and replaces no file. After the config is
 # edited the report shows the difference until apply runs again. An account taken out of the config has its
 # files removed; a file the person put there stays. A refused config changes nothing, also on the very first run. apply never touches
@@ -29,7 +30,7 @@ OWN=$(own)
 out=$(generate personal 'work|~/work' 'client|~/cl' 'personal|' 2>&1); rc=$?
 CONF=$(cksum < $G/config.toml)
 eq "apply: exit 0 and prints nothing" "$rc/$out" "0/"
-eq "exactly these files" "$(cd $G && find . ! -type d | sort | tr '\n' ' ')" "./bin/gh ./client.gitconfig ./config.toml ./gitconfig ./personal.gitconfig ./personal.ssh_config ./places ./work.gitconfig ./work.ssh_config "
+eq "exactly these files" "$(cd $G && find . ! -type d | sort | tr '\n' ' ')" "./bin/gh ./client.gitconfig ./config.toml ./gitconfig ./ndg ./personal.gitconfig ./personal.ssh_config ./places ./work.gitconfig ./work.ssh_config "
 eq "no temporary folder is left" "$(ls -A $G | grep -c '^\.')" 0
 eq "~/.gitconfig, ~/.ssh and gh's store untouched; no key made for client" "$(own)/$(ls /root/.ssh | grep -c client)" "$OWN/0"
 eq "gh's active account is still alice" "$(cd / && /usr/bin/gh auth status --active 2>&1 | sed -n 's/.* account \([^ ]*\).*/\1/p')" alice
@@ -60,7 +61,7 @@ cp /root/good.toml $G/config.toml
 # an account taken out of the config, next to a file of the person's own
 printf '[user]\n' > $G/mine.gitconfig
 generate personal 'work|~/work' 'personal|'
-eq "client's file is removed with its block" "$(cd $G && ls | grep -v '^mine' | tr '\n' ' ')" "bin config.toml gitconfig personal.gitconfig personal.ssh_config places work.gitconfig work.ssh_config "
+eq "client's file is removed with its block" "$(cd $G && ls | grep -v '^mine' | tr '\n' ' ')" "bin config.toml gitconfig ndg personal.gitconfig personal.ssh_config places work.gitconfig work.ssh_config "
 eq "a file the person put there stays"        "$(cat $G/mine.gitconfig 2>&1)" "[user]"
 B3=$(ino); ndg apply; eq "and does not make apply write again"      "$(ino)" "$B3"
 eq "and its folder falls to the default"     "$(git init -q cl/r; git -C cl/r config user.email)" alice@home.example

@@ -9,9 +9,9 @@ flowchart LR
   C[config.toml] -->|ndg apply| G["gitconfig + one file per account"]
   C -->|ndg apply| P[places]
   G -->|"include line in ~/.gitconfig"| git[git: name, email, signing, SSH key, https token]
-  P --> W["gh wrapper (ndg, run as gh)"]
-  W -->|GH_TOKEN| gh[the real gh]
-  git -.->|https token| W
+  P --> W["ndg, run as gh or by git"]
+  W -->|asks for the token| gh[the real gh]
+  git -->|https login| W
 ```
 
 A tag like [s02] names the spike in `verification/spikes/` that proves the sentence; [mac-a] names a
@@ -30,7 +30,7 @@ guides are in [docs/](.).
 Only `apply` writes, and only in `~/.config/nom-de-git/` [s18]:
 
 - `gitconfig`, `places`, and per account a `<label>.gitconfig` and (without `ssh_command`) a `<label>.ssh_config`.
-- `bin/gh`: a link to `ndg` as you ran it, so that `gh` runs through it, also after a Homebrew upgrade [mac-d].
+- `bin/gh` and `ndg`: links to `ndg` as you ran it, so that `gh` and git's logins run through it, also after a Homebrew upgrade [mac-d].
 
 ### Edits to your files
 
@@ -99,7 +99,7 @@ key is offered to `github.com` only [s08].
 ## What `apply` generates
 
 - **`gitconfig`**: the path search as git rules: the default, then the listed folders shallow to deep, since git lets the last match win [s02]. **`places`**: the same folders as a list, for the wrapper and the report [s20].
-- **`<label>.gitconfig`**: the same full set of keys for every account, so nothing of the default shows through [s09]: name, email, signing; the SSH command, `ssh -F <label>.ssh_config`; a credential helper that asks `gh` for this account's github.com token and hands git nothing when there is none [s07]. macOS's `osxkeychain` helper is never asked for `github.com` [mac-b].
+- **`<label>.gitconfig`**: the same full set of keys for every account, so nothing of the default shows through [s09]: name, email, signing; the SSH command, `ssh -F <label>.ssh_config`; a credential helper, which is ndg itself by its full path. It asks `gh` for this account's github.com token and hands git nothing when there is none. It works whatever `PATH` git was started with: ndg looks for `gh` there, then beside itself, then where `gh` usually is [s07]. macOS's `osxkeychain` helper is never asked for `github.com` [mac-b].
 - **`<label>.ssh_config`**: the account's key for `github.com`, no shared connection there (`ControlPath none`, since a shared one would carry the other account), then your own `~/.ssh/config` [s08].
 
 A refused config leaves the earlier files byte for byte. A second run changes no byte. An account
@@ -119,8 +119,8 @@ It finds the real `gh` without calling itself and adds no token to `gh auth …`
 stops and runs nothing [s10]. It writes nothing [s12].
 
 All nom-de-git ever prints on stderr, one line each [s23]: a refused config; `ndg: cannot
-read …` (the config or a generated file); `ndg: cannot write in …` (`apply`); `ndg: gh has no token for bob; see gh auth status` (the wrapper and the https helper);
-`ndg: cannot find the real gh on PATH` (the wrapper).
+read …` (the config or a generated file); `ndg: cannot write in …` (`apply`); `ndg: gh has no token for bob: …` with `gh`'s
+reason, and `ndg: cannot find gh` (the wrapper and the https helper).
 
 ## What `ndg` prints
 
@@ -160,7 +160,8 @@ gh	bob	bob
 Other values: `name` and `email` show `author / committer` when the two differ; `signing` shows
 `off`, or `none` for a missing key file; `gh` shows `none` where nom-de-git hands `gh`
 nothing, `token` for a set `GH_TOKEN` or `GITHUB_TOKEN`, and `GH_HOST` for a set `GH_HOST`. With both set, `token`. `https` shows whose
-credential helper git asks first for github.com: `ndg`, `other` or `none` [s14].
+credential helper git asks first for github.com: `ndg`, `other` or `none`; or `no gh`, when other
+programs could not reach `gh` through it [s14][s24].
 
 The `gh` row is the account nom-de-git hands `gh` here [s20]; a logged-out account shows when `gh` is
 used [s10]. The report runs no `gh` [s17], credential helper or askpass program; it never prompts [s21].

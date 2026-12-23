@@ -21,5 +21,5 @@ git init -q cl/new
 eq "and a repo made there really gets it"            "$(picked -C cl/new)" client
 gh_accounts alice bob
 eq "the account is logged out: the row still names carol, exit 0" "$(rep cl | tail -1)/$(rep cl >/dev/null; echo $?)" "gh${TAB}carol${TAB}carol/0"
-eq "and gh itself refuses when used there" "$(cd cl && gh repo list 2>&1 >/dev/null)" "ndg: gh has no token for carol; see gh auth status"
+eq "and gh itself refuses when used there" "$(cd cl && gh repo list 2>&1 >/dev/null)" "ndg: gh has no token for carol: no oauth token found for github.com account carol"
 done_spike

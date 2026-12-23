@@ -8,8 +8,8 @@
 #   cannot be read:                                    ndg: cannot read PATH
 #     and then that line is the only output: no table, no error text of another tool, no `not logged in`
 #   the wrapper, and the https helper, when the place's account has no token in gh's store (the wrapper exits 1):
-#                                                      ndg: gh has no token for LOGIN; see gh auth status
-#   the wrapper when no other gh is on PATH (exit 127): ndg: cannot find the real gh on PATH
+#                                                      ndg: gh has no token for LOGIN: gh's own reason
+#   the wrapper (exit 127) and the https helper, when there is no gh: ndg: cannot find gh
 # A clean report, apply, wrapped gh command and https request print nothing on stderr.
 # MUTANT: apply lets the system's own error text through.
 . /spikes/lib.sh
@@ -30,9 +30,9 @@ mv /root/.config/nom-de-git/config.toml /root/c.toml
 eq "no config"              "$(err ndg)" "ndg: no config at /root/.config/nom-de-git/config.toml"
 cp /root/good.toml /root/.config/nom-de-git/config.toml
 gh_accounts alice
-eq "wrapper, account logged out: one line, exit 1" "$(cd work/r && err gh repo list; cd /root/work/r && gh repo list >/dev/null 2>&1; echo $?)" "ndg: gh has no token for bob; see gh auth status
+eq "wrapper, account logged out: one line, exit 1" "$(cd work/r && err gh repo list; cd /root/work/r && gh repo list >/dev/null 2>&1; echo $?)" "ndg: gh has no token for bob: no oauth token found for github.com account bob
 1"
-eq "https helper, account logged out: the same line" "$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git -C work/r credential fill 2>&1 >/dev/null | grep '^ndg:')" "ndg: gh has no token for bob; see gh auth status"
+eq "https helper, account logged out: the same line" "$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git -C work/r credential fill 2>&1 >/dev/null | grep '^ndg:')" "ndg: gh has no token for bob: no oauth token found for github.com account bob"
 gh_two_accounts
 # apply cannot write: its bin is a file, so making the folder fails (root ignores permissions, so this is how)
 mv /root/.config/nom-de-git/bin /root/bin.away; : > /root/.config/nom-de-git/bin
@@ -65,6 +65,7 @@ exit 2"
 eq "and apply changed nothing"                                "$(snap)" "$S"
 chmod 644 $G/work.gitconfig; chown -R root /root
 mv /usr/bin/gh /root/gh.away; mv /root/real/gh /root/real-gh.away
-eq "wrapper, no other gh on PATH: one line, exit 127" "$(cd work/r && err gh repo list; cd /root/work/r && gh repo list >/dev/null 2>&1; echo $?)" "ndg: cannot find the real gh on PATH
+eq "https helper, no gh: the same line" "$(printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git -C work/r credential fill 2>&1 >/dev/null | grep '^ndg:')" "ndg: cannot find gh"
+eq "wrapper, no gh: one line, exit 127" "$(cd work/r && err gh repo list; cd /root/work/r && gh repo list >/dev/null 2>&1; echo $?)" "ndg: cannot find gh
 127"
 done_spike
