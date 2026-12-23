@@ -14,20 +14,21 @@ switch, and nom-de-git never edits a file you wrote.
 brew install campfireshuffle/tap/nom-de-git
 ```
 
-This installs `ndg`, for macOS and Linux. You also need git and
-[`gh`](https://cli.github.com).
+This installs `ndg`, for macOS and Linux. For `gh` commands and `https://` remotes
+you also need [`gh`](https://cli.github.com).
 
 ## Quick start
 
 With two accounts, `alice` (the default) and `bob` (for `~/work`):
 
-1. **Log in and make a key** for each account:
+1. **Log in to `gh`** with each account you haven't already:
 
    ```sh
-   gh auth login --scopes admin:public_key,admin:ssh_signing_key   # once per account
-   ssh-keygen -t ed25519 -f ~/.ssh/nom-de-git-personal
-   ssh-keygen -t ed25519 -f ~/.ssh/nom-de-git-work
+   gh auth login
    ```
+
+   Each account also needs its own SSH key. Use the ones you have, or
+   [make one](docs/setup.md#keys).
 
 2. **List your accounts** in `~/.config/nom-de-git/config.toml`:
 
@@ -38,13 +39,18 @@ With two accounts, `alice` (the default) and `bob` (for `~/work`):
    github = "alice"
    name   = "Alice Example"
    email  = "alice@home.example"
+   key    = "~/.ssh/id_ed25519"
 
    [work]
    github  = "bob"
    name    = "Bob Example"
    email   = "bob@acme.example"
    folders = ["~/work"]
+   key     = "~/.ssh/id_work"
    ```
+
+   `key` is that account's SSH key. Leave it out if the key is named
+   `~/.ssh/nom-de-git-work`, after the account.
 
 3. **Run `ndg apply`**, now and after every edit to that file.
 
@@ -61,16 +67,10 @@ With two accounts, `alice` (the default) and `bob` (for `~/work`):
    export PATH="$HOME/.config/nom-de-git/bin:$PATH"
    ```
 
-5. **Open a new terminal and add each key to GitHub**, from a folder of its
-   account:
+5. **Open a new terminal** and run `ndg` in a repo. Every row should be green.
 
-   ```sh
-   cd ~/work
-   gh ssh-key add ~/.ssh/nom-de-git-work.pub --type authentication
-   gh ssh-key add ~/.ssh/nom-de-git-work.pub --type signing
-   ```
-
-   Then the same from `~` with `nom-de-git-personal.pub`.
+ndg signs your commits with the same key. For GitHub to show them as Verified,
+[add it as a signing key](docs/setup.md#add-a-key-to-github) too.
 
 ## Use it
 

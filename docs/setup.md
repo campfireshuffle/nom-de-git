@@ -5,28 +5,41 @@ has the reasons and the variations.
 
 ## Logging in to gh
 
-Run `gh auth login` once per account, and check that your browser is signed in
-to the account you mean each time. The extra scopes let `gh ssh-key add` upload
-your keys. If `gh` offers to upload a key itself, skip it.
+`gh` keeps each account's token, and ndg asks it for the right one. You need this for
+`gh` commands and `https://` remotes. If you only push over SSH and don't use `gh`, skip
+this section and the `PATH` line; the report's `gh` row then says `none`.
 
-Log in before you add the include line. If `gh` asks to set up git with your
-credentials, it writes a block to `~/.gitconfig`, and that block must stay above
-the include line.
+Run `gh auth login` once per account, and check that your browser is
+signed in to the account you mean each time.
+
+If `gh` asks to be git's credential helper, either answer is fine. Its lines go in
+`~/.gitconfig` and must stay above the include line.
 
 ## Keys
 
-Each account needs its own key at `~/.ssh/nom-de-git-<label>`, where the label
-is the name in the config's `[brackets]`. The same key signs your commits.
+Each account needs its own SSH key: GitHub takes a key for one account only. The
+same key signs your commits, so every account needs one, even if you only use
+`https://` remotes.
 
-- **You already have a key?** Point to it with [`key`](config.md#an-account).
-- **It has a passphrase?** Add it to your SSH agent with `ssh-add`, or you type
-  it on every commit and push.
-- **It lives in an agent, such as 1Password?** See
+- **You have one:** point to it with [`key`](config.md#an-account).
+- **You don't:** make one, named after the account's label in the config, and leave
+  `key` out:
+
+  ```sh
+  ssh-keygen -t ed25519 -f ~/.ssh/nom-de-git-work
+  ```
+
+- **It has a passphrase:** add it to your SSH agent with `ssh-add`, or you type it on
+  every commit and push.
+- **It lives in an agent, such as 1Password:** see
   [the example](examples.md#keep-the-key-in-1password-or-another-agent).
 
-You can also add keys on github.com under Settings, SSH and GPG keys: once as an
-authentication key and once as a signing key. An organisation with SSO needs
-each key authorised there too.
+## Add a key to GitHub
+
+Signed in as the key's account, open
+[github.com/settings/keys](https://github.com/settings/keys) and add the `.pub` file
+twice: as an authentication key, for pushes, and as a signing key, for the Verified
+badge. An organisation with SSO needs the key authorised there too.
 
 ## The include line
 
