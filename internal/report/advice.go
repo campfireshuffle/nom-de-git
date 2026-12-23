@@ -115,6 +115,8 @@ func whyHidden() finding {
 func find(r row, key string, git gitCmd) finding {
 	real := gh.Find()
 	switch {
+	case r.key == "https" && strings.HasPrefix(r.actual, "ndg for "):
+		return finding{unknown, []any{r.key}}
 	case r.key == "https" && r.actual != "no gh":
 		return finding{problem: includeNotLast}
 	case r.key == "gh" && r.actual == "token":

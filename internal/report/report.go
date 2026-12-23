@@ -155,7 +155,7 @@ func sshCommand(git gitCmd) string {
 
 // httpsHelper says whose credential helper git asks first for github.com: `ndg`, `other`, or `none`; or `no gh`
 // when it is ndg's but a program with a bare PATH, such as Homebrew, could not reach gh through it; or `outdated`
-// when it is not the one ndg makes now, as after an upgrade without `ndg apply`. git reads
+// when it is not the one ndg makes now, as after an upgrade without `ndg apply`; or `ndg for LOGIN`, another account. git reads
 // the helpers in order and an empty one clears those before it. Who the helper then names is not predicted.
 func httpsHelper(s *config.Setup, login string, git gitCmd) string {
 	if mutant.Is("assumes-https") {
@@ -178,6 +178,9 @@ func httpsHelper(s *config.Setup, login string, git gitCmd) string {
 	case sys.RealPath(filepath.Dir(file)) != sys.RealPath(s.Dir):
 		return "other"
 	case helper != generate.CredentialHelper(s, login) && !mutant.Is("assumes-current"):
+		if other, ok := strings.CutPrefix(helper, generate.CredentialHelper(s, "")); ok {
+			return "ndg for " + other // git picked another account here than ndg does
+		}
 		return "outdated"
 	case gh.FindBare() == "" && !mutant.Is("assumes-gh"):
 		return "no gh"

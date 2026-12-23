@@ -50,6 +50,6 @@ ln -s /root/plain /root/work/out; git init -q /root/plain/r2
 eq "limit: by its real path the repo is the default's"               "$(cd /root/plain/r2 && picked)" alice
 eq "limit: entered through a link inside bob's folder, git says bob" "$(cd /root/work/out/r2 && picked)" bob
 eq "limit: the report there searches the real path, so rows differ and it exits 1" \
-   "$(cd /root/work/out/r2 && ndg 2>/dev/null | head -1)/$(cd /root/work/out/r2 && ndg 2>/dev/null | awk -F'\t' 'NR>1 && $2!=$3' | grep -c .)/$(cd /root/work/out/r2 && ndg >/dev/null 2>&1; echo $?)" "account${TAB}alice${TAB}default/4/1"
+   "$(cd /root/work/out/r2 && ndg 2>/dev/null | head -1)/$(cd /root/work/out/r2 && ndg 2>/dev/null | awk -F'\t' 'NR>1 && $2!=$3' | grep -c .)/$(cd /root/work/out/r2 && ndg >/dev/null 2>&1; echo $?)" "account${TAB}alice${TAB}default/5/1"
 eq "limit: gh there follows the real path's account"                 "$(as /root/work/out/r2 repo list)" tokA
 done_spike
