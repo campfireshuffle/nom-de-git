@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/campfireshuffle/nom-de-git/internal/config"
+	"github.com/campfireshuffle/nom-de-git/internal/generate"
 	"github.com/campfireshuffle/nom-de-git/internal/gh"
 	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/place"
@@ -90,7 +91,7 @@ func gitRows(s *config.Setup, label string, git gitCmd) []row {
 		{"email", a.Email, cmp.Or(email, "none")},
 		{"signing", s.KeyFile(label) + ".pub", signingKey(git)},
 		{"ssh", s.GitSSHCommand(label), cmp.Or(sshCommand(git), "ssh")},
-		{"https", "ndg", httpsHelper(s.Dir, git)},
+		{"https", "ndg", httpsHelper(s, a.GitHub, git)},
 	}
 }
 
@@ -153,13 +154,14 @@ func sshCommand(git gitCmd) string {
 }
 
 // httpsHelper says whose credential helper git asks first for github.com: `ndg`, `other`, or `none`; or `no gh`
-// when it is ndg's but a program with a bare PATH, such as Homebrew, could not reach gh through it. git reads
+// when it is ndg's but a program with a bare PATH, such as Homebrew, could not reach gh through it; or `outdated`
+// when it is not the one ndg makes now, as after an upgrade without `ndg apply`; or `ndg for LOGIN`, another account. git reads
 // the helpers in order and an empty one clears those before it. Who the helper then names is not predicted.
-func httpsHelper(dir string, git gitCmd) string {
+func httpsHelper(s *config.Setup, login string, git gitCmd) string {
 	if mutant.Is("assumes-https") {
 		return "ndg"
 	}
-	first := ""
+	first, helper := "", ""
 	fields := strings.Split(git.ask("config", "-z", "--show-origin", "--get-regexp", `^credential\.(https://github\.com/?\.)?helper$`), "\x00")
 	for i := 0; i+1 < len(fields); i += 2 { // origin, then key and value
 		_, value, _ := strings.Cut(fields[i+1], "\n")
@@ -167,14 +169,19 @@ func httpsHelper(dir string, git gitCmd) string {
 		case value == "":
 			first = ""
 		case first == "":
-			first = fields[i]
+			first, helper = fields[i], value
 		}
 	}
 	switch file := strings.TrimPrefix(first, "file:"); {
 	case first == "":
 		return "none"
-	case sys.RealPath(filepath.Dir(file)) != sys.RealPath(dir):
+	case sys.RealPath(filepath.Dir(file)) != sys.RealPath(s.Dir):
 		return "other"
+	case helper != generate.CredentialHelper(s, login) && !mutant.Is("assumes-current"):
+		if other, ok := strings.CutPrefix(helper, generate.CredentialHelper(s, "")); ok {
+			return "ndg for " + other // git picked another account here than ndg does
+		}
+		return "outdated"
 	case gh.FindBare() == "" && !mutant.Is("assumes-gh"):
 		return "no gh"
 	}

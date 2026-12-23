@@ -45,9 +45,9 @@ func quoted(v string) string {
 // typed and none as a pattern.
 var literal = strings.NewReplacer("[", `\\[`, "]", `\\]`, "*", `\\*`, "?", `\\?`, `"`, `\"`)
 
-// credentialHelper is the https credential helper of an account, as git holds the value: ndg itself, by its full
+// CredentialHelper is the https credential helper of an account, as git holds the value: ndg itself, by its full
 // path, so that it works whatever PATH the program running git has.
-func credentialHelper(s *config.Setup, login string) string {
+func CredentialHelper(s *config.Setup, login string) string {
 	return "!'" + strings.ReplaceAll(s.Dir+"/ndg", "'", `'\''`) + "' credential " + login
 }
 
@@ -92,7 +92,7 @@ func accountConfig(s *config.Setup, a config.Account) string {
   sshCommand = "` + quoted(s.GitSSHCommand(a.Label)) + `"
 [credential "https://github.com"]
   helper =
-  helper = "` + quoted(credentialHelper(s, a.GitHub)) + `"
+  helper = "` + quoted(CredentialHelper(s, a.GitHub)) + `"
 `
 }
 

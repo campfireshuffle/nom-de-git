@@ -161,7 +161,7 @@ Other values: `name` and `email` show `author / committer` when the two differ; 
 `off`, or `none` for a missing key file; `gh` shows `none` where nom-de-git hands `gh`
 nothing, `token` for a set `GH_TOKEN` or `GITHUB_TOKEN`, and `GH_HOST` for a set `GH_HOST`. With both set, `token`. `https` shows whose
 credential helper git asks first for github.com: `ndg`, `other` or `none`; or `no gh`, when other
-programs could not reach `gh` through it [s14][s24].
+programs could not reach `gh` through it; `outdated`, after an upgrade without `ndg apply`; or `ndg for LOGIN`, when git picked another account [s02][s14][s24].
 
 The `gh` row is the account nom-de-git hands `gh` here [s20]; a logged-out account shows when `gh` is
 used [s10]. The report runs no `gh` [s17], credential helper or askpass program; it never prompts [s21].
