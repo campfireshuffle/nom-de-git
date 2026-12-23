@@ -3,4 +3,4 @@
 ## Change
 
 ## Tests
-<!-- What you ran: `make test`, and `make verify` if you touched Go or a spike. -->
+<!-- What you ran: the commands you ran, from CONTRIBUTING.md. -->
