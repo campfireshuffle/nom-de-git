@@ -4,13 +4,6 @@ One GitHub account per folder, for git and `gh`.
 
 <p align="center"><img src="docs/images/ndg.webp" width="800" alt="ndg run in a work repo and in a personal repo: each shows its own account, email, signing key, SSH key and gh login"></p>
 
-```mermaid
-flowchart LR
-  work["~/work/…"] --> bob(("bob"))
-  rest["everywhere else"] --> alice(("alice<br/>(default)"))
-  bob & alice --> uses["commit name and email<br/>signing key · SSH key<br/>https token · gh login"]
-```
-
 List your folders once. In each of them, commits, pushes and `gh` all use that
 folder's account, so nothing goes out as the wrong you. There is nothing to
 switch, and nom-de-git never edits a file you wrote.
