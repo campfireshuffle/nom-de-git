@@ -1,0 +1,3 @@
+# No known disagreements: the gh wrapper follows the rule in CONTRIBUTING.md.
+# tag	key pattern: place/how/relation/store/outcome, * matches anything	reason. The first matching line wins.
+# A tag hides every case its patterns match. A tag that excuses nothing fails the run.

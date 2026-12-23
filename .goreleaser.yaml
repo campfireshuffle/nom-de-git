@@ -1,0 +1,48 @@
+# To release: git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z, then
+# GITHUB_TOKEN=$(gh auth token) goreleaser release --clean, then merge the pull request it opens on the tap.
+version: 2
+project_name: nom-de-git
+
+builds:
+  - main: ./cmd/ndg
+    binary: ndg
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [arm64, amd64]
+    # -trimpath keeps build-machine paths out of the binary.
+    # Never add the tag ndgbreak here: it is for the spikes' mutant runs only.
+    flags: [-trimpath]
+    ldflags: ["-s -w"]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+# So that a release that failed midway can be run again.
+release:
+  replace_existing_artifacts: true
+
+checksum:
+  name_template: checksums.txt
+
+# A formula, not a cask: it is not quarantined and it has a test block. GoReleaser calls `brews`
+# deprecated in favour of casks, so `goreleaser check` names it and exits 2. It works in all of v2.
+brews:
+  - name: nom-de-git
+    repository:
+      owner: campfireshuffle
+      name: homebrew-tap
+      # The tap's main branch takes changes only through pull requests.
+      branch: "nom-de-git-{{ .Version }}"
+      pull_request:
+        enabled: true
+    directory: Formula
+    commit_msg_template: "feat(formula): update nom-de-git to {{ .Version }}"
+    homepage: https://github.com/campfireshuffle/nom-de-git
+    description: Use one GitHub account per folder for git and gh
+    license: MIT
+    install: |
+      bin.install "ndg"
+    # HOME is an empty folder in brew's sandbox, so there is no config to read.
+    test: |
+      assert_match "ndg: no config at #{testpath}", shell_output("#{bin}/ndg 2>&1", 2)

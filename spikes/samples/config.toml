@@ -1,0 +1,12 @@
+default = "personal"
+
+[personal]
+github = "alice"
+name   = "Alice Example"
+email  = "1111+alice@users.noreply.github.com"
+
+[work]
+github  = "bob"
+name    = "Bob Example"
+email   = "bob@acme.example"
+folders = ["~/work"]

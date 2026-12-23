@@ -1,0 +1,6 @@
+# ggshield config: spikes/ and checks/ hold fake test credentials (password=x, tokA), not secrets.
+version: 2
+secret:
+  ignored_paths:
+    - "spikes/**"
+    - "checks/**"
