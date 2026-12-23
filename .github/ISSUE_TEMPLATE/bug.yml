@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in nom-de-git doesn't work as documented.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: "`brew list --versions nom-de-git git gh`, and your OS and shell"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: ndg
+      description: The output of `ndg` in that folder. Remove anything private.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: config.toml
+      description: Your config, with names and emails replaced.
+      render: toml
