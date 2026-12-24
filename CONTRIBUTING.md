@@ -109,16 +109,19 @@ Actions runs it on every pull request, with made-up logins and no secrets.
 4. **Cite it** in `docs/ARCHITECTURE.md`, and run `make verify`.
 
 Use small commits with conventional messages, such as `fix(gh): …`. `main` takes pull requests only,
-and CI must pass.
+and `make verify` must pass there.
 
 ## Releasing
 
-From a clean checkout of `main` with CI passing:
+From a clean checkout of `main`:
 
 ```sh
-git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
-GITHUB_TOKEN=$(gh auth token) goreleaser release --clean
+make release VERSION=v1.2.3
 ```
+
+It refuses unless the Linux checks and the macOS cases have both passed on that commit. Pull requests
+don't wait for the macOS cases, because GitHub can take hours to find a free Mac. If they are stuck, rerun
+them with `gh workflow run macos.yml`.
 
 GoReleaser publishes the GitHub release and opens a pull request on
 [campfireshuffle/homebrew-tap](https://github.com/campfireshuffle/homebrew-tap). Merge it, then

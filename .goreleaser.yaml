@@ -1,5 +1,4 @@
-# To release: git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z, then
-# GITHUB_TOKEN=$(gh auth token) goreleaser release --clean, then merge the pull request it opens on the tap.
+# Run through `make release`: see CONTRIBUTING.md.
 version: 2
 project_name: nom-de-git
 
