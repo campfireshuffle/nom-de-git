@@ -3,11 +3,13 @@
 package gh
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/campfireshuffle/nom-de-git/internal/mutant"
 	"github.com/campfireshuffle/nom-de-git/internal/sys"
@@ -45,6 +47,18 @@ func Token(path, login string) (string, error) {
 		return "", NoToken{login, "it gave an empty one"}
 	}
 	return token, nil
+}
+
+// Owner asks GitHub, through the gh at path, whose token GH_TOKEN is. "" means that it could not be checked.
+// The time limit keeps git from hanging on a network that never answers.
+func Owner(path string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, path, "api", "user", "--hostname", "github.com", "-q", ".login").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(out), "\n")
 }
 
 // barePath is the PATH of a program that did not get yours: Homebrew's git, cron, a desktop app.

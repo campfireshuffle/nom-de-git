@@ -6,12 +6,15 @@
 # stderr. It asks for the github.com token by name: a GH_HOST naming another host, where the account has
 # another token, changes nothing, and an account logged in to another host only gets nothing. A helper of the
 # person's own, read after the include line, is not called when this helper answers, and is called when it hands
-# git nothing.
-# MUTANTS: 6   (1: no reset line; 2: a helper that answers with a username and an empty password;
+# git nothing. When gh has no token for the account, the helper asks GitHub, through gh, whose token GH_TOKEN is,
+# and hands it to git only when it is the account's (letter case aside). A stored token wins, and GitHub is
+# then not asked. A stand-in answers for GitHub, which these containers cannot reach.
+# MUTANTS: 9   (1: no reset line; 2: a helper that answers with a username and an empty password;
 #               3: a helper that does not name github.com, so GH_HOST or gh's default host picks the host;
 #               4: a helper that answers with no username, so git asks the next helper;
 #               5: a helper that tells git to stop when it has no token, so the person's helper is never asked;
-#               6: a helper that looks for gh on PATH alone)
+#               6: a helper that looks for gh on PATH alone; 7: a helper that never uses GH_TOKEN;
+#               8: one that uses it without asking whose it is; 9: one that prefers it to the stored token)
 . /spikes/lib.sh
 account alice me@home; account bob me@work
 gh_two_accounts
@@ -22,6 +25,9 @@ mut 3 && export NDG_BREAK=no-hostname
 mut 4 && export NDG_BREAK=credential-no-username
 mut 5 && export NDG_BREAK=credential-quits
 mut 6 && export NDG_BREAK=gh-on-path-only
+mut 7 && export NDG_BREAK=credential-ignores-GH_TOKEN
+mut 8 && export NDG_BREAK=credential-trusts-GH_TOKEN
+mut 9 && export NDG_BREAK=credential-prefers-GH_TOKEN
 eq "the account file has the reset line first" "$(git config -f $G/bob.gitconfig --get-all 'credential.https://github.com.helper' | head -1)" ""
 PATH=$G/bin:$PATH   # the shipped layout: `gh` is the wrapper
 mkdir -p work other; git init -q work/r; git init -q other/r
@@ -47,6 +53,28 @@ mv /srv/brew/bin/gh /usr/bin/gh
 : > .config/gh/hosts.yml; gh_other_host bob alice   # logged in to another host only, and no GH_HOST
 eq "bob logged in to another host only: git is handed nothing" "$(raw git -C work/r credential fill)" ""
 gh_accounts alice   # bob logged out of github.com again
+# `gh api` needs GitHub: this stand-in answers it for envA (alice's) and envB (bob's), and passes the rest on.
+cat > fake/gh <<'X'
+#!/bin/sh
+[ "$1" = api ] || exec /usr/bin/gh "$@"
+echo "$*" >> /root/api.log
+[ "$*" = "api user --hostname github.com -q .login" ] || exit 1
+case $GH_TOKEN in envA) echo alice ;; envB) echo Bob ;; *) echo "HTTP 401: Bad credentials" >&2; exit 1 ;; esac
+X
+chmod +x fake/gh
+with() { _t=$1; shift; GH_TOKEN=$_t raw git -C "$@" credential fill; }   # with TOKEN REPO
+no="ndg: gh has no token for bob: no oauth token found for github.com account bob; GH_TOKEN is not bob's or could not be checked"
+eq "bob logged out, GH_TOKEN is bob's: git gets it" "$(with envB work/r)" "username=bob password=envB "
+eq "and nothing is said"                            "$(cat /root/err)" ""
+eq "GH_TOKEN is alice's: git is handed nothing"     "$(with envA work/r)" ""
+eq "one line says so, with gh's reason"             "$(grep '^ndg:' /root/err)" "$no"
+eq "GH_TOKEN GitHub refuses: git is handed nothing" "$(with envX work/r)" ""
+eq "the same one line, and no token in it"          "$(grep '^ndg:' /root/err)/$(grep -c envX /root/err)" "$no/0"
+: > /root/api.log
+eq "a stored token wins over GH_TOKEN"              "$(with envA work/r >/dev/null; with envB other/r)" "username=alice password=tokA "
+gh_accounts alice bob; : > /root/api.log
+eq "bob logged in: his stored token wins, GitHub is not asked" "$(with envB work/r)/$(cat /root/api.log)" "username=bob password=tokB /"
+gh_accounts alice; rm fake/gh
 printf '#!/bin/sh\necho "$*" >> /root/mine.log\necho username=mine\necho password=minetok\n' > /root/mine; chmod +x /root/mine
 printf '[credential]\n\thelper = /root/mine\n' >> .gitconfig   # the person's own helper, after the include line
 calls() { cat /root/mine.log 2>/dev/null | wc -l | tr -d ' '; }
