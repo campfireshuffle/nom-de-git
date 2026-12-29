@@ -71,6 +71,11 @@ that can read it:
 folders = ["~/work", "/opt/homebrew/Library/Taps/acme"]
 ```
 
+`brew fetch` of a private formula clones into `~/Library/Caches/Homebrew/NAME--git`,
+so list that folder too. In Homebrew's sandbox `gh` cannot read the keychain, so
+Homebrew passes the token of `gh`'s active account: that account must be the one
+that can read the formula.
+
 If `HOMEBREW_SSH_CONFIG_PATH` is set, Homebrew picks its own key instead: unset it.
 
 ## GitHub Enterprise
