@@ -71,6 +71,13 @@ that can read it:
 folders = ["~/work", "/opt/homebrew/Library/Taps/acme"]
 ```
 
+`brew fetch` of a private formula clones into `$(brew --cache)/NAME--git`. List
+that folder too, written out in full: `~/Library/Caches/Homebrew/NAME--git` on
+macOS, `~/.cache/Homebrew/NAME--git` on Linux. Homebrew's sandbox may block the
+keychain, so Homebrew passes `HOMEBREW_GITHUB_API_TOKEN` if set, otherwise the
+token of `gh`'s active account. It must belong to the folder's account: read
+access is not enough. Private https submodules get no token from Homebrew.
+
 If `HOMEBREW_SSH_CONFIG_PATH` is set, Homebrew picks its own key instead: unset it.
 
 ## GitHub Enterprise

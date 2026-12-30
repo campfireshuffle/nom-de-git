@@ -5,13 +5,19 @@
 # no gh, the helper hands git nothing at all (never a username with an empty password) and says why on
 # stderr. It asks for the github.com token by name: a GH_HOST naming another host, where the account has
 # another token, changes nothing, and an account logged in to another host only gets nothing. A helper of the
-# person's own, read after the include line, is not called when this helper answers, and is called when it hands
-# git nothing.
-# MUTANTS: 6   (1: no reset line; 2: a helper that answers with a username and an empty password;
+# person's own, read after the include line, is not asked for a credential when this helper answers, and is when
+# it hands git nothing (git still tells every helper to store one). When gh has no token for the account, the
+# helper asks GitHub, through gh, whose token GH_TOKEN is, and hands it to git only when it is the account's
+# (letter case aside). That gh gets the full URL of GitHub's API, and neither the person's gh config nor their pager. The one line says whose
+# the token is, or that it could not be checked. A stored token wins, and GitHub is then not asked. With no gh,
+# the line says only that. A stand-in answers for GitHub, which these containers cannot reach.
+# MUTANTS: 10   (1: no reset line; 2: a helper that answers with a username and an empty password;
 #               3: a helper that does not name github.com, so GH_HOST or gh's default host picks the host;
 #               4: a helper that answers with no username, so git asks the next helper;
 #               5: a helper that tells git to stop when it has no token, so the person's helper is never asked;
-#               6: a helper that looks for gh on PATH alone)
+#               6: a helper that looks for gh on PATH alone; 7: a helper that never uses GH_TOKEN;
+#               8: one that uses it without asking whose it is; 9: one that prefers it to the stored token;
+#               10: one that lets the check inherit the person's environment)
 . /spikes/lib.sh
 account alice me@home; account bob me@work
 gh_two_accounts
@@ -22,6 +28,10 @@ mut 3 && export NDG_BREAK=no-hostname
 mut 4 && export NDG_BREAK=credential-no-username
 mut 5 && export NDG_BREAK=credential-quits
 mut 6 && export NDG_BREAK=gh-on-path-only
+mut 7 && export NDG_BREAK=credential-ignores-GH_TOKEN
+mut 8 && export NDG_BREAK=credential-trusts-GH_TOKEN
+mut 9 && export NDG_BREAK=credential-prefers-GH_TOKEN
+mut 10 && export NDG_BREAK=credential-checks-with-own-env
 eq "the account file has the reset line first" "$(git config -f $G/bob.gitconfig --get-all 'credential.https://github.com.helper' | head -1)" ""
 PATH=$G/bin:$PATH   # the shipped layout: `gh` is the wrapper
 mkdir -p work other; git init -q work/r; git init -q other/r
@@ -47,6 +57,33 @@ mv /srv/brew/bin/gh /usr/bin/gh
 : > .config/gh/hosts.yml; gh_other_host bob alice   # logged in to another host only, and no GH_HOST
 eq "bob logged in to another host only: git is handed nothing" "$(raw git -C work/r credential fill)" ""
 gh_accounts alice   # bob logged out of github.com again
+# `gh api` needs GitHub: this stand-in answers it for envA (alice's) and envB (bob's), and passes the rest on.
+# It refuses a call that would read the person's gh config or start their pager. A refused token gets a body on
+# stdout, as from the real gh, here one that names Bob.
+cat > fake/gh <<'X'
+#!/bin/sh
+[ "$1" = api ] || exec /usr/bin/gh "$@"
+echo "$*" >> /root/api.log
+[ "$*" = "api https://api.github.com/user -q .login" ] || exit 1
+[ "${GH_CONFIG_DIR-}/${GH_PAGER-}/${GH_TELEMETRY-}" = /nonexistent//disabled ] || exit 1
+case $GH_TOKEN in envA) echo alice ;; envB) echo Bob ;; *) echo Bob; exit 1 ;; esac
+X
+chmod +x fake/gh
+export GH_PAGER=less
+with() { GH_TOKEN=$1 raw git -C "$2" credential fill; }   # with TOKEN REPO
+said() { grep '^ndg:' /root/err; }
+no="ndg: gh has no token for bob: no oauth token found for github.com account bob; GH_TOKEN"
+eq "bob logged out, GH_TOKEN is bob's: git gets it" "$(with envB work/r)" "username=bob password=envB "
+eq "and nothing is said"                            "$(cat /root/err)" ""
+eq "GH_TOKEN is alice's: git is handed nothing"     "$(with envA work/r)" ""
+eq "one line says whose it is, with gh's reason"    "$(said)" "$no is alice's"
+eq "GH_TOKEN GitHub refuses: git is handed nothing" "$(with envX work/r)" ""
+eq "one line says it was not checked, and no token" "$(said)/$(grep -c envX /root/err)" "$no could not be checked with GitHub/0"
+: > /root/api.log
+eq "alice logged in: her stored token wins, GitHub is not asked" "$(with envA other/r)/$(cat /root/api.log)" "username=alice password=tokA /"
+mv /usr/bin/gh /root/gh.away; rm fake/gh
+eq "no gh, GH_TOKEN set: the one line says only that" "$(GH_TOKEN=envB $NDG credential bob get 2>&1)" "ndg: cannot find gh"
+mv /root/gh.away /usr/bin/gh
 printf '#!/bin/sh\necho "$*" >> /root/mine.log\necho username=mine\necho password=minetok\n' > /root/mine; chmod +x /root/mine
 printf '[credential]\n\thelper = /root/mine\n' >> .gitconfig   # the person's own helper, after the include line
 calls() { cat /root/mine.log 2>/dev/null | wc -l | tr -d ' '; }

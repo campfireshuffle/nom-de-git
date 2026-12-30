@@ -42,6 +42,10 @@ Here the repo has its own `user.email`.
 `gh auth status`. If bob is logged out, run `gh auth login`. Over SSH into a Mac, the
 keychain is locked, so `gh` seems logged out there: use a `git@github.com:` remote.
 
+**`…; GH_TOKEN is alice's`**, after that line: `gh` has no token for bob, and the one
+in `GH_TOKEN` is not his. Run `gh auth switch --user bob`, or unset or replace the
+token variable (`GH_TOKEN`, or `HOMEBREW_GITHUB_API_TOKEN` under Homebrew).
+
 **`ndg: cannot find gh`**: install `gh`. If it lives somewhere unusual, link it into
 `/usr/local/bin`.
 
