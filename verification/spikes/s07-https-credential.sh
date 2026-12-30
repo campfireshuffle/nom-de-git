@@ -6,9 +6,9 @@
 # stderr. It asks for the github.com token by name: a GH_HOST naming another host, where the account has
 # another token, changes nothing, and an account logged in to another host only gets nothing. A helper of the
 # person's own, read after the include line, is not asked for a credential when this helper answers, and is when
-# it hands git nothing (git still tells every helper to store one). When gh has no token for the account, the helper asks GitHub, through gh, whose token GH_TOKEN is,
-# and hands it to git only when it is the account's (letter case aside). That gh
-# gets the full URL of GitHub's API, and neither the person's gh config nor their pager. The one line says whose
+# it hands git nothing (git still tells every helper to store one). When gh has no token for the account, the
+# helper asks GitHub, through gh, whose token GH_TOKEN is, and hands it to git only when it is the account's
+# (letter case aside). That gh gets the full URL of GitHub's API, and neither the person's gh config nor their pager. The one line says whose
 # the token is, or that it could not be checked. A stored token wins, and GitHub is then not asked. With no gh,
 # the line says only that. A stand-in answers for GitHub, which these containers cannot reach.
 # MUTANTS: 10   (1: no reset line; 2: a helper that answers with a username and an empty password;
