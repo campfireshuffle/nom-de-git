@@ -10,7 +10,8 @@
 #   the wrapper, and the https helper, when the place's account has no token in gh's store (the wrapper exits 1):
 #                                                      ndg: gh has no token for LOGIN: gh's own reason
 #     from the helper, with a GH_TOKEN it cannot use, the same line goes on [s07]:
-#                                                      ; GH_TOKEN is not LOGIN's or could not be checked
+#                                                      ; GH_TOKEN is OTHER's
+#                                                      ; GH_TOKEN could not be checked with GitHub
 #   the wrapper (exit 127) and the https helper, when there is no gh: ndg: cannot find gh
 # A clean report, apply, wrapped gh command and https request print nothing on stderr.
 # MUTANT: apply lets the system's own error text through.

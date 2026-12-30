@@ -99,7 +99,7 @@ key is offered to `github.com` only [s08].
 ## What `apply` generates
 
 - **`gitconfig`**: the path search as git rules: the default, then the listed folders shallow to deep, since git lets the last match win [s02]. **`places`**: the same folders as a list, for the wrapper and the report [s20].
-- **`<label>.gitconfig`**: the same full set of keys for every account, so nothing of the default shows through [s09]: name, email, signing; the SSH command, `ssh -F <label>.ssh_config`; a credential helper, which is ndg itself by its full path. It asks `gh` for this account's github.com token. When `gh` has none, as in a sandbox that blocks the keychain, a set `GH_TOKEN` will do if GitHub, asked through `gh` with a 10 s limit, says it is this account's [s07]. Otherwise it hands git nothing. It works whatever `PATH` git was started with: ndg looks for `gh` there, then beside itself, then where `gh` usually is [s07]. macOS's `osxkeychain` helper is never asked for `github.com` [mac-b].
+- **`<label>.gitconfig`**: the same full set of keys for every account, so nothing of the default shows through [s09]: name, email, signing; the SSH command, `ssh -F <label>.ssh_config`; a credential helper, which is ndg itself by its full path. It asks `gh` for this account's github.com token. When `gh` has none, as in a sandbox that blocks the keychain, a set `GH_TOKEN` will do if GitHub says it is this account's [s07]; `gh` asks `api.github.com`, without your `gh` config and with a 10 s limit. Otherwise it hands git nothing. It works whatever `PATH` git was started with: ndg looks for `gh` there, then beside itself, then where `gh` usually is [s07]. macOS's `osxkeychain` helper is never asked for `github.com` [mac-b].
 - **`<label>.ssh_config`**: the account's key for `github.com`, no shared connection there (`ControlPath none`, since a shared one would carry the other account), then your own `~/.ssh/config` [s08].
 
 A refused config leaves the earlier files byte for byte. A second run changes no byte. An account
@@ -120,8 +120,9 @@ stops and runs nothing [s10]. It writes nothing [s12].
 
 All nom-de-git ever prints on stderr, one line each [s23]: a refused config; `ndg: cannot
 read …` (the config or a generated file); `ndg: cannot write in …` (`apply`); `ndg: gh has no token for bob: …` with `gh`'s
-reason, and `ndg: cannot find gh` (the wrapper and the https helper). With a `GH_TOKEN` it cannot use, the
-helper's line ends `…; GH_TOKEN is not bob's or could not be checked` [s07].
+reason, and `ndg: cannot find gh` (the wrapper and the https helper). When `gh` is there but has no token, and
+the helper cannot use a set `GH_TOKEN`, its line ends `…; GH_TOKEN is alice's` or
+`…; GH_TOKEN could not be checked with GitHub` [s07].
 
 ## What `ndg` prints
 
@@ -187,7 +188,7 @@ Exit code 0: all equal. 1: one differs. 2: config refused [s17].
 - The `https` row says whose helper git asks, not which account it answers for.
 - Set `GH_HOST` in `*.ghe.com` repos: otherwise `gh` gets the github.com token.
 - `GH_HOST` set in your shell's startup file, even to `github.com`, turns the wrapper off everywhere; the `gh` row shows `GH_HOST`.
-- When `gh` has no token for the account, the https helper needs GitHub to check `GH_TOKEN`: offline, git gets nothing. `GITHUB_TOKEN` is not looked at.
+- Checking `GH_TOKEN` needs GitHub's API and a user's token: it fails offline, when rate-limited, and with app or GitHub Actions tokens. `GITHUB_TOKEN` is not looked at.
 - GitHub.com only.
 
 ## Not proven here

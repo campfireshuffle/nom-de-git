@@ -5,11 +5,11 @@
 package credential
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/campfireshuffle/nom-de-git/internal/gh"
 	"github.com/campfireshuffle/nom-de-git/internal/mutant"
@@ -25,13 +25,20 @@ func Run(login, operation string, stdout, stderr io.Writer) int {
 	}
 	path := gh.Find()
 	token, err := gh.Token(path, login)
-	var noToken gh.NoToken
+	_, noToken := err.(gh.NoToken)
 	if env := os.Getenv("GH_TOKEN"); env != "" && !mutant.Is("credential-ignores-GH_TOKEN") &&
-		(errors.As(err, &noToken) || mutant.Is("credential-prefers-GH_TOKEN")) {
-		if mutant.Is("credential-trusts-GH_TOKEN") || strings.EqualFold(gh.Owner(path), login) {
+		(noToken || mutant.Is("credential-prefers-GH_TOKEN")) {
+		owner := ""
+		if !mutant.Is("credential-trusts-GH_TOKEN") {
+			owner = gh.Owner(path, 10*time.Second)
+		}
+		switch {
+		case mutant.Is("credential-trusts-GH_TOKEN") || owner != "" && strings.EqualFold(owner, login):
 			token, err = env, nil
-		} else {
-			err = fmt.Errorf("%w; GH_TOKEN is not %s's or could not be checked", err, login)
+		case owner != "":
+			err = fmt.Errorf("%w; GH_TOKEN is %s's", err, owner)
+		default:
+			err = fmt.Errorf("%w; GH_TOKEN could not be checked with GitHub", err)
 		}
 	}
 	if err != nil {

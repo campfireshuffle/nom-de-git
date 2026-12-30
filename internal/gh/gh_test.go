@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The program under test here is the test binary itself: a link to it plays the wrapper.
@@ -50,6 +51,18 @@ func TestFind(t *testing.T) {
 		if got := Find(); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// gh is killed at the limit, but its child still holds the pipe. Owner must not wait for the child.
+func TestOwnerTimeLimit(t *testing.T) {
+	gh := t.TempDir() + "/gh"
+	if err := os.WriteFile(gh, []byte("#!/bin/sh\necho bob\nsleep 20 &\nwait\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if got, took := Owner(gh, 100*time.Millisecond), time.Since(start); got != "" || took > 5*time.Second {
+		t.Errorf("got %q after %s", got, took)
 	}
 }
 

@@ -50,15 +50,29 @@ func Token(path, login string) (string, error) {
 }
 
 // Owner asks GitHub, through the gh at path, whose token GH_TOKEN is. "" means that it could not be checked.
-// The time limit keeps git from hanging on a network that never answers.
-func Owner(path string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+// The token must go to GitHub and nowhere else, so gh gets the full URL and little of your environment: your
+// gh config can name another server or a socket, and your pager and gh's telemetry would inherit the token.
+// The time limit keeps git from hanging, also when a child of gh keeps the pipe open.
+func Owner(path string, limit time.Duration) string {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "api", "user", "--hostname", "github.com", "-q", ".login").Output()
-	if err != nil {
+	cmd := exec.CommandContext(ctx, path, "api", "https://api.github.com/user", "-q", ".login")
+	cmd.WaitDelay = time.Second
+	if !mutant.Is("credential-checks-with-own-env") {
+		cmd.Env = []string{"GH_CONFIG_DIR=/nonexistent", "GH_TELEMETRY=disabled"}
+		for _, name := range []string{"GH_TOKEN", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy",
+			"NO_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR"} {
+			if value, ok := os.LookupEnv(name); ok {
+				cmd.Env = append(cmd.Env, name+"="+value)
+			}
+		}
+	}
+	out, err := cmd.Output()
+	login := strings.TrimRight(string(out), "\n")
+	if err != nil || strings.ContainsAny(login, " \n") {
 		return ""
 	}
-	return strings.TrimRight(string(out), "\n")
+	return login
 }
 
 // barePath is the PATH of a program that did not get yours: Homebrew's git, cron, a desktop app.
